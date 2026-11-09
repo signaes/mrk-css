@@ -2,6 +2,7 @@
 name = "mrk-css"
 version = "0.1.5"
 edition = "2024"
+rust-version = "1.99.1"
 description = "Type-safe CSS authoring: StyleSheet, rules, at-rules, selectors, typed values, the CSS Color 4 parser, a pretty-printer, and the css! macro"
 authors = ["Thiago Oliveira <thiago@signaes.com>"]
 license = "MIT"
