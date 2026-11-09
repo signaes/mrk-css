@@ -128,7 +128,7 @@ impl StyleSheet {
     ///
     /// Used by the runtime parser behind the [`css!`](crate::css!)
     /// macro.
-    pub(crate) fn from_items(items: Vec<crate::css::at_rules::RuleOrAtRule>) -> StyleSheet {
+    pub fn from_items(items: Vec<crate::css::at_rules::RuleOrAtRule>) -> StyleSheet {
         StyleSheet { items }
     }
 
