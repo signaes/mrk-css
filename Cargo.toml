@@ -13,3 +13,5 @@ categories = ["template-engine"]
 
 [dependencies]
 mrk = { version = "0.10" }
+# The shared value crate: colour parsing and the CSS name table live there.
+tokens-color = { path = "../tokens-color", version = "0.1" }
