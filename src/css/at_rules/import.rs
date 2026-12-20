@@ -9,13 +9,12 @@ pub fn render(
     supports: Option<&str>,
     media: Option<&str>,
 ) -> fmt::Result {
-    let mut s = format!("@import \"{}\"", url);
+    write!(f, "@import \"{}\"", url)?;
     if let Some(sup) = supports {
-        s.push_str(&format!(" supports({})", sup));
+        write!(f, " supports({})", sup)?;
     }
     if let Some(m) = media {
-        s.push_str(&format!(" {}", m));
+        write!(f, " {}", m)?;
     }
-    s.push(';');
-    f.write_str(&s)
+    f.write_str(";")
 }

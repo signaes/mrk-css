@@ -1799,114 +1799,99 @@ impl Color {
 impl fmt::Display for Color {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.kind {
-            ColorKind::Named(i) => f.write_str(&i.to_string()),
+            ColorKind::Named(i) => fmt::Display::fmt(i, f),
             ColorKind::Rgb { r, g, b, alpha } => match alpha {
-                Some(a) => write!(f, "rgba({}, {}, {}, {})", r, g, b, a).map(|_| ()),
-                None => write!(f, "rgb({}, {}, {})", r, g, b).map(|_| ()),
+                Some(a) => write!(f, "rgba({}, {}, {}, {})", r, g, b, a),
+                None => write!(f, "rgb({}, {}, {})", r, g, b),
             },
             ColorKind::Hsl { h, s, l, alpha } => match alpha {
-                Some(a) => {
-                    write!(f, "hsla({}, {}%, {}%, {})", h, s.value(), l.value(), a).map(|_| ())
-                }
-                None => write!(f, "hsl({}, {}%, {}%)", h, s.value(), l.value()).map(|_| ()),
+                Some(a) => write!(f, "hsla({}, {}%, {}%, {})", h, s.value(), l.value(), a),
+                None => write!(f, "hsl({}, {}%, {}%)", h, s.value(), l.value()),
             },
             ColorKind::Hwb { h, w, b, alpha } => match alpha {
-                Some(a) => {
-                    write!(f, "hwb({} {}% {}% / {})", h, w.value(), b.value(), a).map(|_| ())
-                }
-                None => write!(f, "hwb({} {}% {}%)", h, w.value(), b.value()).map(|_| ()),
+                Some(a) => write!(f, "hwb({} {}% {}% / {})", h, w.value(), b.value(), a),
+                None => write!(f, "hwb({} {}% {}%)", h, w.value(), b.value()),
             },
             ColorKind::Lab { l, a, b, alpha } => {
-                let a_str = match alpha {
-                    Some(a) => format!(" / {}", a),
-                    None => String::new(),
-                };
-                write!(f, "lab({}% {} {}{})", l.value(), a, b, a_str).map(|_| ())
+                write!(f, "lab({}% {} {}", l.value(), a, b)?;
+                if let Some(alpha) = alpha {
+                    write!(f, " / {}", alpha)?;
+                }
+                f.write_str(")")
             }
             ColorKind::Lch { l, c, h, alpha } => {
-                let a_str = match alpha {
-                    Some(a) => format!(" / {}", a),
-                    None => String::new(),
-                };
-                write!(f, "lch({}% {} {}{})", l.value(), c, h, a_str).map(|_| ())
+                write!(f, "lch({}% {} {}", l.value(), c, h)?;
+                if let Some(alpha) = alpha {
+                    write!(f, " / {}", alpha)?;
+                }
+                f.write_str(")")
             }
             ColorKind::Oklab { l, a, b, alpha } => {
-                let a_str = match alpha {
-                    Some(a) => format!(" / {}", a),
-                    None => String::new(),
-                };
-                write!(f, "oklab({}% {} {}{})", l.value(), a, b, a_str).map(|_| ())
+                write!(f, "oklab({}% {} {}", l.value(), a, b)?;
+                if let Some(alpha) = alpha {
+                    write!(f, " / {}", alpha)?;
+                }
+                f.write_str(")")
             }
             ColorKind::Oklch { l, c, h, alpha } => {
-                let a_str = match alpha {
-                    Some(a) => format!(" / {}", a),
-                    None => String::new(),
-                };
-                write!(f, "oklch({}% {} {}{})", l.value(), c, h, a_str).map(|_| ())
+                write!(f, "oklch({}% {} {}", l.value(), c, h)?;
+                if let Some(alpha) = alpha {
+                    write!(f, " / {}", alpha)?;
+                }
+                f.write_str(")")
             }
             ColorKind::Color {
                 space,
                 channels,
                 alpha,
             } => {
-                let mut s = format!("color({}", space);
+                write!(f, "color({}", space)?;
                 for ch in channels.iter() {
-                    s.push(' ');
-                    s.push_str(&ch.to_string());
+                    write!(f, " {}", ch)?;
                 }
                 if let Some(a) = alpha {
-                    s.push_str(&format!(" / {}", a));
+                    write!(f, " / {}", a)?;
                 }
-                s.push(')');
-                f.write_str(&s)
+                f.write_str(")")
             }
             ColorKind::ColorMix(m) => {
-                let method_str: String = match m.method {
-                    ColorMixMethod::Shorter => String::new(),
-                    m => format!(" {} hue", m),
-                };
-                let s = format!(
-                    "color-mix(in {}{}, {}, {} {})",
-                    m.space, method_str, m.a, m.b, m.percentage
-                );
-                f.write_str(&s)
+                write!(f, "color-mix(in {}", m.space)?;
+                if m.method != ColorMixMethod::Shorter {
+                    write!(f, " {} hue", m.method)?;
+                }
+                write!(f, ", {}, {} {})", m.a, m.b, m.percentage)
             }
             ColorKind::ColorContrast { colors, target } => {
-                let _ = f.write_str("color-contrast(");
+                f.write_str("color-contrast(")?;
                 let mut first = true;
                 for c in colors.iter() {
                     if !first {
-                        let _ = f.write_str(", ");
+                        f.write_str(", ")?;
                     }
                     first = false;
-                    let _ = write!(f, "{}", c);
+                    write!(f, "{}", c)?;
                 }
                 if let Some(t) = target {
-                    let _ = write!(f, " vs {}", t);
+                    write!(f, " vs {}", t)?;
                 }
                 f.write_str(")")
             }
             ColorKind::DeviceCmyk { c, m, y, k, alpha } => {
-                let a_str = match alpha {
-                    Some(a) => format!(" / {}", a),
-                    None => String::new(),
-                };
                 write!(
                     f,
-                    "device-cmyk({}% {}% {}% {}%{})",
+                    "device-cmyk({}% {}% {}% {}%",
                     c.value(),
                     m.value(),
                     y.value(),
-                    k.value(),
-                    a_str
-                )
-                .map(|_| ())
+                    k.value()
+                )?;
+                if let Some(alpha) = alpha {
+                    write!(f, " / {}", alpha)?;
+                }
+                f.write_str(")")
             }
-            ColorKind::System(s) => f.write_str(&s.to_string()),
-            ColorKind::LightDark { light, dark } => {
-                let s = format!("light-dark({}, {})", light, dark);
-                f.write_str(&s)
-            }
+            ColorKind::System(s) => fmt::Display::fmt(s, f),
+            ColorKind::LightDark { light, dark } => write!(f, "light-dark({}, {})", light, dark),
             ColorKind::CurrentColor => f.write_str("currentcolor"),
             ColorKind::Transparent => f.write_str("transparent"),
         }

@@ -6,6 +6,7 @@
 
 use std::borrow::Cow;
 use std::fmt;
+use std::fmt::Write as _;
 
 use crate::css::at_rules::AtRule;
 use crate::css::declaration::{Declaration, DeclarationBlock};
@@ -43,45 +44,57 @@ pub struct RuleBuilder {
     nested: Vec<NestedBlock>,
 }
 
-impl std::fmt::Display for Rule {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut s = String::new();
+struct LineIndenter<'a, 'b> {
+    f: &'a mut fmt::Formatter<'b>,
+    line_start: bool,
+}
+
+impl fmt::Write for LineIndenter<'_, '_> {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        for part in s.split_inclusive('\n') {
+            if self.line_start {
+                self.f.write_str("  ")?;
+                self.line_start = false;
+            }
+            if let Some(line) = part.strip_suffix('\n') {
+                self.f.write_str(line)?;
+                self.f.write_str("\n")?;
+                self.line_start = true;
+            } else {
+                self.f.write_str(part)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl fmt::Display for Rule {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (i, sel) in self.selectors.iter().enumerate() {
             if i > 0 {
-                s.push_str(", ");
+                f.write_str(", ")?;
             }
-            s.push_str(&sel.to_string());
+            write!(f, "{}", sel)?;
         }
-        s.push_str(" {");
+        f.write_str(" {")?;
         for d in &self.declarations {
-            s.push_str(&format!("\n    {}", d));
+            write!(f, "\n    {}", d)?;
         }
         if !self.declarations.is_empty() {
-            s.push_str("\n  ");
+            f.write_str("\n  ")?;
         }
-        if !self.nested.is_empty() {
-            for n in &self.nested {
-                match n {
-                    NestedBlock::Rule(r) => {
-                        s.push_str("\n  ");
-                        let r_str = r.to_string();
-                        for line in r_str.lines() {
-                            s.push_str(&format!("  {}", line));
-                            s.push('\n');
-                        }
-                    }
-                    NestedBlock::AtRule(a) => {
-                        let a_str = a.to_string();
-                        for line in a_str.lines() {
-                            s.push_str(&format!("  {}", line));
-                            s.push('\n');
-                        }
-                    }
-                }
+        for n in &self.nested {
+            f.write_str("\n  ")?;
+            let mut indenter = LineIndenter {
+                f,
+                line_start: true,
+            };
+            write!(indenter, "{}", n)?;
+            if !indenter.line_start {
+                indenter.f.write_str("\n")?;
             }
         }
-        s.push('}');
-        f.write_str(&s)
+        f.write_str("}")
     }
 }
 
@@ -729,6 +742,53 @@ mod tests {
         });
         let s = nb.to_string();
         assert!(s.contains("@media"));
+    }
+
+    #[test]
+    fn rule_with_only_nested_at_rule_renders_consistently() {
+        let r = RuleBuilder::new()
+            .selector(Selector::class("a"))
+            .nest_at_rule(AtRule::Media {
+                query: Cow::Borrowed("screen"),
+                rules: vec![],
+            })
+            .build();
+        assert_eq!(r.to_string(), ".a {\n    @media screen {}\n}");
+    }
+
+    #[test]
+    fn rule_with_declarations_and_nested_at_rule_renders_consistently() {
+        let r = RuleBuilder::new()
+            .selector(Selector::class("a"))
+            .property("color", Color::named("red"))
+            .nest_at_rule(AtRule::Media {
+                query: Cow::Borrowed("screen"),
+                rules: vec![],
+            })
+            .build();
+        assert_eq!(
+            r.to_string(),
+            ".a {\n    color: red;\n  \n    @media screen {}\n}"
+        );
+    }
+
+    #[test]
+    fn rule_with_multiple_nested_at_rules_renders_consistently() {
+        let r = RuleBuilder::new()
+            .selector(Selector::class("a"))
+            .nest_at_rule(AtRule::Media {
+                query: Cow::Borrowed("screen"),
+                rules: vec![],
+            })
+            .nest_at_rule(AtRule::Media {
+                query: Cow::Borrowed("print"),
+                rules: vec![],
+            })
+            .build();
+        assert_eq!(
+            r.to_string(),
+            ".a {\n    @media screen {}\n\n    @media print {}\n}"
+        );
     }
 
     // ── Extended property setters ────────────────────────────────

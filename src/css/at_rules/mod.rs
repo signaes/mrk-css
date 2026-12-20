@@ -11,6 +11,16 @@ use std::fmt;
 
 use crate::css::declaration::Declaration;
 
+fn write_children<T: fmt::Display>(f: &mut fmt::Formatter<'_>, children: &[T]) -> fmt::Result {
+    for child in children {
+        write!(f, "\n  {}", child)?;
+    }
+    if !children.is_empty() {
+        writeln!(f)?;
+    }
+    Ok(())
+}
+
 pub mod charset;
 pub mod container;
 pub mod font_face;

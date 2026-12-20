@@ -2,39 +2,31 @@
 
 use std::fmt;
 
-use super::Keyframe;
+use super::{Keyframe, write_children};
 
 /// Render a `@keyframes name { ... }` block.
 pub fn render(f: &mut fmt::Formatter<'_>, name: &str, keyframes: &[Keyframe]) -> fmt::Result {
-    let mut s = format!("@keyframes {} {{", name);
-    for kf in keyframes {
-        s.push_str(&format!("\n  {}", kf));
-    }
-    if !keyframes.is_empty() {
-        s.push('\n');
-    }
-    s.push('}');
-    f.write_str(&s)
+    write!(f, "@keyframes {} {{", name)?;
+    write_children(f, keyframes)?;
+    f.write_str("}")
 }
 
 /// Render an individual keyframe block.
 pub fn render_keyframe(f: &mut fmt::Formatter<'_>, kf: &Keyframe) -> fmt::Result {
-    let mut s = String::new();
     for (i, sel) in kf.selectors.iter().enumerate() {
         if i > 0 {
-            s.push_str(", ");
+            f.write_str(", ")?;
         }
-        s.push_str(sel);
+        f.write_str(sel)?;
     }
-    s.push_str(" {");
+    f.write_str(" {")?;
     for d in &kf.declarations {
-        s.push_str(&format!("\n    {}", d));
+        write!(f, "\n    {}", d)?;
     }
     if !kf.declarations.is_empty() {
-        s.push_str("\n  ");
+        f.write_str("\n  ")?;
     }
-    s.push('}');
-    f.write_str(&s)
+    f.write_str("}")
 }
 
 #[cfg(test)]

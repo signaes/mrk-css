@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use super::RuleOrAtRule;
+use super::{RuleOrAtRule, write_children};
 
 /// Render a `@scope [(root)] [to (limit)] { ... }` block.
 pub fn render(
@@ -11,22 +11,16 @@ pub fn render(
     limit: Option<&str>,
     rules: &[RuleOrAtRule],
 ) -> fmt::Result {
-    let mut s = String::from("@scope");
+    f.write_str("@scope")?;
     if let Some(r) = root {
-        s.push_str(&format!(" ({})", r));
+        write!(f, " ({})", r)?;
     }
     if let Some(l) = limit {
-        s.push_str(&format!(" to ({})", l));
+        write!(f, " to ({})", l)?;
     }
-    s.push_str(" {");
-    for r in rules {
-        s.push_str(&format!("\n  {}", r));
-    }
-    if !rules.is_empty() {
-        s.push('\n');
-    }
-    s.push('}');
-    f.write_str(&s)
+    f.write_str(" {")?;
+    write_children(f, rules)?;
+    f.write_str("}")
 }
 
 #[cfg(test)]

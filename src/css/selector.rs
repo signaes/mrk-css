@@ -201,34 +201,28 @@ impl std::fmt::Display for Selector {
                 value,
                 case,
             } => {
-                let mut s = String::from("[");
-                s.push_str(name);
+                write!(f, "[{}", name)?;
                 match op {
-                    AttrOp::Equals => s.push('='),
-                    AttrOp::StartsWith => s.push_str("^="),
-                    AttrOp::EndsWith => s.push_str("$="),
-                    AttrOp::Contains => s.push_str("*="),
-                    AttrOp::Includes => s.push_str("~="),
-                    AttrOp::DashMatch => s.push_str("|="),
+                    AttrOp::Equals => f.write_str("=")?,
+                    AttrOp::StartsWith => f.write_str("^=")?,
+                    AttrOp::EndsWith => f.write_str("$=")?,
+                    AttrOp::Contains => f.write_str("*=")?,
+                    AttrOp::Includes => f.write_str("~=")?,
+                    AttrOp::DashMatch => f.write_str("|=")?,
                 }
-                s.push('"');
-                s.push_str(value);
-                s.push('"');
-                match case {
-                    AttrCase::Sensitive => {}
-                    AttrCase::Insensitive => s.push_str(" i"),
+                write!(f, "\"{}\"", value)?;
+                if *case == AttrCase::Insensitive {
+                    f.write_str(" i")?;
                 }
-                s.push(']');
-                f.write_str(&s)
+                f.write_str("]")
             }
             Selector::AttributeBare(name) => write!(f, "[{}]", name),
             Selector::Pseudo(p) => write!(f, "{}", p),
             Selector::Compound(parts) => {
-                let mut s = String::new();
                 for part in parts.iter() {
-                    s.push_str(&part.to_string());
+                    write!(f, "{}", part)?;
                 }
-                f.write_str(&s)
+                Ok(())
             }
             Selector::Descendant(a, b) => write!(f, "{} {}", a, b),
             Selector::Child(a, b) => write!(f, "{} > {}", a, b),
@@ -247,22 +241,37 @@ impl std::fmt::Display for PseudoSelector {
             PseudoSelector::Id(i) => write!(f, "#{}", i),
             PseudoSelector::Element(e) => write!(f, "::{}", e),
             PseudoSelector::Function { name, args } => {
-                let mut s = format!(":{}(", name);
+                write!(f, ":{}(", name)?;
                 for (i, arg) in args.iter().enumerate() {
                     if i > 0 {
-                        s.push_str(", ");
+                        f.write_str(", ")?;
                     }
-                    s.push_str(&arg.to_string());
+                    write!(f, "{}", arg)?;
                 }
-                s.push(')');
-                f.write_str(&s)
+                f.write_str(")")
             }
             PseudoSelector::Lang(l) => write!(f, ":lang({})", l),
             PseudoSelector::Dir(d) => write!(f, ":dir({})", d),
-            PseudoSelector::Not(sels) => write!(f, ":not({})", sels_selector_string(sels)),
-            PseudoSelector::Is(sels) => write!(f, ":is({})", sels_selector_string(sels)),
-            PseudoSelector::Where(sels) => write!(f, ":where({})", sels_selector_string(sels)),
-            PseudoSelector::Has(sels) => write!(f, ":has({})", sels_selector_string(sels)),
+            PseudoSelector::Not(sels) => {
+                f.write_str(":not(")?;
+                write_selector_list(f, sels)?;
+                f.write_str(")")
+            }
+            PseudoSelector::Is(sels) => {
+                f.write_str(":is(")?;
+                write_selector_list(f, sels)?;
+                f.write_str(")")
+            }
+            PseudoSelector::Where(sels) => {
+                f.write_str(":where(")?;
+                write_selector_list(f, sels)?;
+                f.write_str(")")
+            }
+            PseudoSelector::Has(sels) => {
+                f.write_str(":has(")?;
+                write_selector_list(f, sels)?;
+                f.write_str(")")
+            }
             PseudoSelector::NthChild(n) => write!(f, ":nth-child({})", n),
             PseudoSelector::NthLastChild(n) => write!(f, ":nth-last-child({})", n),
             PseudoSelector::NthOfType(n) => write!(f, ":nth-of-type({})", n),
@@ -274,22 +283,21 @@ impl std::fmt::Display for PseudoSelector {
 impl std::fmt::Display for SelectorArg {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            SelectorArg::Selectors(sels) => write!(f, "{}", sels_selector_string(sels)),
+            SelectorArg::Selectors(sels) => write_selector_list(f, sels),
             SelectorArg::Ident(i) => f.write_str(i),
             SelectorArg::AnPlusB(s) => f.write_str(s),
         }
     }
 }
 
-fn sels_selector_string(sels: &[Selector]) -> String {
-    let mut out = String::new();
+fn write_selector_list(f: &mut std::fmt::Formatter<'_>, sels: &[Selector]) -> std::fmt::Result {
     for (i, sel) in sels.iter().enumerate() {
         if i > 0 {
-            out.push_str(", ");
+            f.write_str(", ")?;
         }
-        out.push_str(&sel.to_string());
+        write!(f, "{}", sel)?;
     }
-    out
+    Ok(())
 }
 
 #[cfg(test)]

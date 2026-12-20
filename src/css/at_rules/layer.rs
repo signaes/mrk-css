@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use super::RuleOrAtRule;
+use super::{RuleOrAtRule, write_children};
 
 /// Render a `@layer [name] { ... }` block or `@layer name;`.
 pub fn render(
@@ -10,20 +10,16 @@ pub fn render(
     name: Option<&str>,
     rules: &[RuleOrAtRule],
 ) -> fmt::Result {
-    let mut s = String::from("@layer");
+    f.write_str("@layer")?;
     if let Some(n) = name {
-        s.push_str(&format!(" {}", n));
+        write!(f, " {}", n)?;
     }
     if rules.is_empty() {
-        s.push(';');
-    } else {
-        s.push_str(" {");
-        for r in rules {
-            s.push_str(&format!("\n  {}", r));
-        }
-        s.push_str("\n}");
+        return f.write_str(";");
     }
-    f.write_str(&s)
+    f.write_str(" {")?;
+    write_children(f, rules)?;
+    f.write_str("}")
 }
 
 #[cfg(test)]

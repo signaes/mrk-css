@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use super::RuleOrAtRule;
+use super::{RuleOrAtRule, write_children};
 
 /// Render a `@container [name] (query) { ... }` block.
 pub fn render(
@@ -11,19 +11,13 @@ pub fn render(
     query: &str,
     rules: &[RuleOrAtRule],
 ) -> fmt::Result {
-    let mut s = String::from("@container");
+    f.write_str("@container")?;
     if let Some(n) = name {
-        s.push_str(&format!(" {}", n));
+        write!(f, " {}", n)?;
     }
-    s.push_str(&format!(" ({}) {{", query));
-    for r in rules {
-        s.push_str(&format!("\n  {}", r));
-    }
-    if !rules.is_empty() {
-        s.push('\n');
-    }
-    s.push('}');
-    f.write_str(&s)
+    write!(f, " ({}) {{", query)?;
+    write_children(f, rules)?;
+    f.write_str("}")
 }
 
 #[cfg(test)]

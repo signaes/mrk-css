@@ -277,26 +277,23 @@ impl fmt::Display for Value {
             Value::Transform(v) => fmt::Display::fmt(v, f),
             Value::Shadow(v) => fmt::Display::fmt(v, f),
             Value::Function { name, args } => {
-                let mut s = String::from(name.as_ref());
-                s.push('(');
+                write!(f, "{}(", name)?;
                 for (i, arg) in args.iter().enumerate() {
                     if i > 0 {
-                        s.push_str(", ");
+                        f.write_str(", ")?;
                     }
-                    s.push_str(&arg.to_string());
+                    write!(f, "{}", arg)?;
                 }
-                s.push(')');
-                f.write_str(&s)
+                f.write_str(")")
             }
             Value::List(items) => {
-                let mut s = String::new();
                 for (i, item) in items.iter().enumerate() {
                     if i > 0 {
-                        s.push(' ');
+                        f.write_str(" ")?;
                     }
-                    s.push_str(&item.to_string());
+                    write!(f, "{}", item)?;
                 }
-                f.write_str(&s)
+                Ok(())
             }
             Value::Raw(s) => f.write_str(s),
         }

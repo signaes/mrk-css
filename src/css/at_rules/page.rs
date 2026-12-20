@@ -13,31 +13,29 @@ pub fn render(
     declarations: &[Declaration],
     margin_boxes: &[PageMarginBox],
 ) -> fmt::Result {
-    let mut s = String::from("@page");
+    f.write_str("@page")?;
     if let Some(p) = pseudo {
-        s.push_str(&format!(" {}", p));
+        write!(f, " {}", p)?;
     }
-    s.push_str(" {");
+    f.write_str(" {")?;
     for d in declarations {
-        s.push_str(&format!("\n  {}", d));
+        write!(f, "\n  {}", d)?;
     }
     for mb in margin_boxes {
+        write!(f, "\n  {} {{", mb.area)?;
+        for d in &mb.declarations {
+            write!(f, "\n    {}", d)?;
+        }
         if mb.declarations.is_empty() {
-            s.push_str(&format!("\n  {} {{}}", mb.area));
+            f.write_str("}")?;
         } else {
-            s.push_str(&format!("\n  {} {{", mb.area));
-            for d in &mb.declarations {
-                s.push_str(&format!("\n    {}", d));
-            }
-            s.push('\n');
-            s.push_str("  }");
+            f.write_str("\n  }")?;
         }
     }
     if !declarations.is_empty() || !margin_boxes.is_empty() {
-        s.push('\n');
+        f.write_str("\n")?;
     }
-    s.push('}');
-    f.write_str(&s)
+    f.write_str("}")
 }
 
 #[cfg(test)]
