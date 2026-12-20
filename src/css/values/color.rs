@@ -13,7 +13,7 @@ use super::percentage::Percentage;
 
 /// A CSS color value. Construct via [`Color::rgb`], [`Color::hex`],
 /// [`Color::named`], [`Color::hsl`], [`Color::oklch`], etc.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Color {
     pub(crate) kind: ColorKind,
 }
@@ -726,16 +726,12 @@ fn resolve_color_mix(m: &ColorMix) -> Result<SrgbFloat, ConversionError> {
 // ── Named color lookup ────────────────────────────────────────────
 
 fn named_to_srgb(name: &str) -> Option<(u8, u8, u8)> {
-    named_to_srgb_inner(name)
+    named_color_srgb(name)
 }
 
 /// Look up a CSS Color 4 named color. Returns the sRGB triple if
 /// `name` is one of the 148 standard CSS named colors.
 pub fn named_color_srgb(name: &str) -> Option<(u8, u8, u8)> {
-    named_to_srgb_inner(name)
-}
-
-fn named_to_srgb_inner(name: &str) -> Option<(u8, u8, u8)> {
     // The table and its parsing live in `tokens-color`, shared with every other
     // consumer; this stays a thin alias so the existing API is unchanged.
     let [r, g, b, _] = tokens_color::named_rgb(name)?.channels();
@@ -770,7 +766,7 @@ fn is_system_color_name(name: &str) -> bool {
 }
 
 /// The CSS Color 4 representation variants.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ColorKind {
     /// `red`, `rebeccapurple`, etc.
     Named(Ident),
@@ -899,7 +895,7 @@ pub enum ColorKind {
 }
 
 /// A `color-mix()` invocation.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ColorMix {
     /// First color.
     pub a: Color,
@@ -1305,27 +1301,32 @@ impl<'a> Cursor<'a> {
                             Ok(Color::transparent())
                         }
                     }
-                    s => {
-                        if let Some((r, g, b)) = named_to_srgb(s) {
-                            if let Some(a) = alpha {
-                                Ok(Color::rgba(r, g, b, a))
-                            } else {
-                                Ok(Color::named(Ident::from(String::from(s))))
-                            }
-                        } else if is_system_color_name(s) {
-                            Ok(Color {
-                                kind: ColorKind::System(Ident::from(name.to_string())),
-                            })
-                        } else {
-                            Err(ColorParseError::Invalid)
-                        }
-                    }
+                    s => named_or_system_color(name, s, alpha),
                 }
             }
         } else {
             Err(ColorParseError::Invalid)
         }
     }
+}
+
+fn named_or_system_color(
+    original: &str,
+    lower: &str,
+    alpha: Option<f32>,
+) -> Result<Color, ColorParseError> {
+    if let Some((r, g, b)) = named_to_srgb(lower) {
+        return Ok(match alpha {
+            Some(a) => Color::rgba(r, g, b, a),
+            None => Color::named(Ident::from(String::from(lower))),
+        });
+    }
+    if is_system_color_name(lower) {
+        return Ok(Color {
+            kind: ColorKind::System(Ident::from(original.to_string())),
+        });
+    }
+    Err(ColorParseError::Invalid)
 }
 
 fn split_outside_parens(input: &str, separator: u8) -> Vec<&str> {
@@ -1925,181 +1926,6 @@ impl From<(u8, u8, u8, f32)> for Color {
 impl From<Ident> for Color {
     fn from(i: Ident) -> Self {
         Self::named(i)
-    }
-}
-
-impl PartialEq for Color {
-    fn eq(&self, other: &Self) -> bool {
-        self.kind == other.kind
-    }
-}
-
-impl PartialEq for ColorKind {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (ColorKind::Named(a), ColorKind::Named(b)) => a == b,
-            (
-                ColorKind::Rgb {
-                    r: r1,
-                    g: g1,
-                    b: b1,
-                    alpha: a1,
-                },
-                ColorKind::Rgb {
-                    r: r2,
-                    g: g2,
-                    b: b2,
-                    alpha: a2,
-                },
-            ) => r1 == r2 && g1 == g2 && b1 == b2 && a1 == a2,
-            (
-                ColorKind::Hsl {
-                    h: h1,
-                    s: s1,
-                    l: l1,
-                    alpha: a1,
-                },
-                ColorKind::Hsl {
-                    h: h2,
-                    s: s2,
-                    l: l2,
-                    alpha: a2,
-                },
-            ) => h1 == h2 && s1 == s2 && l1 == l2 && a1 == a2,
-            (
-                ColorKind::Hwb {
-                    h: h1,
-                    w: w1,
-                    b: b1,
-                    alpha: a1,
-                },
-                ColorKind::Hwb {
-                    h: h2,
-                    w: w2,
-                    b: b2,
-                    alpha: a2,
-                },
-            ) => h1 == h2 && w1 == w2 && b1 == b2 && a1 == a2,
-            (
-                ColorKind::Lab {
-                    l: l1,
-                    a: a1,
-                    b: b1,
-                    alpha: a2,
-                },
-                ColorKind::Lab {
-                    l: l2,
-                    a: a3,
-                    b: b2,
-                    alpha: a4,
-                },
-            ) => l1 == l2 && a1 == a3 && b1 == b2 && a2 == a4,
-            (
-                ColorKind::Lch {
-                    l: l1,
-                    c: c1,
-                    h: h1,
-                    alpha: a1,
-                },
-                ColorKind::Lch {
-                    l: l2,
-                    c: c2,
-                    h: h2,
-                    alpha: a2,
-                },
-            ) => l1 == l2 && c1 == c2 && h1 == h2 && a1 == a2,
-            (
-                ColorKind::Oklab {
-                    l: l1,
-                    a: a1,
-                    b: b1,
-                    alpha: a2,
-                },
-                ColorKind::Oklab {
-                    l: l2,
-                    a: a3,
-                    b: b2,
-                    alpha: a4,
-                },
-            ) => l1 == l2 && a1 == a3 && b1 == b2 && a2 == a4,
-            (
-                ColorKind::Oklch {
-                    l: l1,
-                    c: c1,
-                    h: h1,
-                    alpha: a1,
-                },
-                ColorKind::Oklch {
-                    l: l2,
-                    c: c2,
-                    h: h2,
-                    alpha: a2,
-                },
-            ) => l1 == l2 && c1 == c2 && h1 == h2 && a1 == a2,
-            (
-                ColorKind::Color {
-                    space: s1,
-                    channels: c1,
-                    alpha: a1,
-                },
-                ColorKind::Color {
-                    space: s2,
-                    channels: c2,
-                    alpha: a2,
-                },
-            ) => s1 == s2 && c1 == c2 && a1 == a2,
-            (ColorKind::ColorMix(a), ColorKind::ColorMix(b)) => a == b,
-            (
-                ColorKind::ColorContrast {
-                    colors: c1,
-                    target: t1,
-                },
-                ColorKind::ColorContrast {
-                    colors: c2,
-                    target: t2,
-                },
-            ) => c1 == c2 && t1 == t2,
-            (
-                ColorKind::DeviceCmyk {
-                    c: c1,
-                    m: m1,
-                    y: y1,
-                    k: k1,
-                    alpha: a1,
-                },
-                ColorKind::DeviceCmyk {
-                    c: c2,
-                    m: m2,
-                    y: y2,
-                    k: k2,
-                    alpha: a2,
-                },
-            ) => c1 == c2 && m1 == m2 && y1 == y2 && k1 == k2 && a1 == a2,
-            (ColorKind::System(a), ColorKind::System(b)) => a == b,
-            (
-                ColorKind::LightDark {
-                    light: l1,
-                    dark: d1,
-                },
-                ColorKind::LightDark {
-                    light: l2,
-                    dark: d2,
-                },
-            ) => l1 == l2 && d1 == d2,
-            (ColorKind::CurrentColor, ColorKind::CurrentColor) => true,
-            (ColorKind::Transparent, ColorKind::Transparent) => true,
-            _ => false,
-        }
-    }
-}
-
-impl PartialEq for ColorMix {
-    fn eq(&self, other: &Self) -> bool {
-        self.a == other.a
-            && self.b == other.b
-            && self.percentage == other.percentage
-            && self.space == other.space
-            && self.method == other.method
     }
 }
 
@@ -5116,26 +4942,10 @@ mod tests {
     #[test]
     fn hsl_to_srgb_red() {
         // h=0, s=100, l=50 → red
-        let (r, g, b) = (hsl_fn)(0.0, 100.0, 50.0);
+        let (r, g, b) = hsl_to_srgb(0.0, 100.0, 50.0);
         assert!((r - 1.0).abs() < 0.01);
         assert!(g < 0.01);
         assert!(b < 0.01);
-    }
-
-    fn hsl_fn(h: f32, s: f32, l: f32) -> (f32, f32, f32) {
-        let s = s / 100.0;
-        let l = l / 100.0;
-        let h_norm = h / 360.0;
-        let a = s * l.min(1.0 - l);
-        let f = |n: f32| {
-            let k = (n + h_norm * 12.0) % 12.0;
-            l - a * (k - 3.0).min(9.0 - k).clamp(-1.0, 1.0)
-        };
-        (
-            f(0.0).clamp(0.0, 1.0),
-            f(8.0).clamp(0.0, 1.0),
-            f(4.0).clamp(0.0, 1.0),
-        )
     }
 
     // ── From<Number> and From<Integer> ──────────────────────────
