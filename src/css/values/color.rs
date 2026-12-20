@@ -432,7 +432,8 @@ impl Color {
                 })
             }
             ColorKind::Oklab { l, a, b, alpha } => {
-                let (r, g, b2) = oklab_to_srgb(l.value(), *a, *b);
+                let l_val = l.value() / 100.0;
+                let (r, g, b2) = oklab_to_srgb(l_val, *a, *b);
                 Ok(SrgbFloat {
                     r,
                     g,
@@ -4379,9 +4380,19 @@ mod tests {
         let rgb = c.into_rgb().unwrap();
         let (r, g, b, alpha) = as_rgb(&rgb.into_kind()).expect("expected Rgb");
 
-        // All channels should be close
-        assert!((r as i16 - g as i16).abs() <= 1);
-        assert!((g as i16 - b as i16).abs() <= 1);
+        // OKLab 50% neutral is mid-gray in sRGB (≈99/255), not white.
+        assert_eq!((r, g, b), (99, 99, 99));
+        assert_eq!(alpha, None);
+    }
+
+    #[test]
+    fn into_rgb_from_oklab_chromatic() {
+        let c = Color::oklab(Percentage::new(60.0), 0.1, 0.0);
+        let rgb = c.into_rgb().unwrap();
+        let (r, g, b, alpha) = as_rgb(&rgb.into_kind()).expect("expected Rgb");
+
+        assert_eq!((r, g, b), (177, 102, 126));
+        assert_eq!(alpha, None);
     }
 
     #[test]
@@ -4396,6 +4407,9 @@ mod tests {
         };
         let rgb = c.into_rgb().unwrap();
         let (r, g, b, alpha) = as_rgb(&rgb.into_kind()).expect("expected Rgb");
+
+        assert_eq!((r, g, b), (99, 99, 99));
+        assert_eq!(alpha, None);
     }
 
     #[test]
