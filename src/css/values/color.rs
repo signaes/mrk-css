@@ -56,38 +56,40 @@ impl Color {
     /// into a typed color. Returns `None` for malformed input.
     pub fn hex(s: &str) -> Option<Self> {
         let s = s.strip_prefix('#')?;
-        let bytes = match s.len() {
+        if !s.is_ascii() {
+            return None;
+        }
+
+        let bytes = s.as_bytes();
+        let (r, g, b, a) = match bytes.len() {
             3 => {
-                let r = u8::from_str_radix(&s[0..1], 16).ok()?;
-                let g = u8::from_str_radix(&s[1..2], 16).ok()?;
-                let b = u8::from_str_radix(&s[2..3], 16).ok()?;
-                Some(((r << 4) | r, (g << 4) | g, (b << 4) | b, 255_u8))
+                let r = hex_nibble(bytes[0])?;
+                let g = hex_nibble(bytes[1])?;
+                let b = hex_nibble(bytes[2])?;
+                ((r << 4) | r, (g << 4) | g, (b << 4) | b, 255_u8)
             }
             4 => {
-                let r = u8::from_str_radix(&s[0..1], 16).ok()?;
-                let g = u8::from_str_radix(&s[1..2], 16).ok()?;
-                let b = u8::from_str_radix(&s[2..3], 16).ok()?;
-                let a = match u8::from_str_radix(&s[3..4], 16) {
-                    Ok(v) => v,
-                    Err(_) => return None,
-                };
-                Some(((r << 4) | r, (g << 4) | g, (b << 4) | b, (a << 4) | a))
+                let r = hex_nibble(bytes[0])?;
+                let g = hex_nibble(bytes[1])?;
+                let b = hex_nibble(bytes[2])?;
+                let a = hex_nibble(bytes[3])?;
+                ((r << 4) | r, (g << 4) | g, (b << 4) | b, (a << 4) | a)
             }
-            6 => {
-                let r = u8::from_str_radix(&s[0..2], 16).ok()?;
-                let g = u8::from_str_radix(&s[2..4], 16).ok()?;
-                let b = u8::from_str_radix(&s[4..6], 16).ok()?;
-                Some((r, g, b, 255))
-            }
-            8 => {
-                let r = u8::from_str_radix(&s[0..2], 16).ok()?;
-                let g = u8::from_str_radix(&s[2..4], 16).ok()?;
-                let b = u8::from_str_radix(&s[4..6], 16).ok()?;
-                let a = u8::from_str_radix(&s[6..8], 16).ok()?;
-                Some((r, g, b, a))
-            }
-            _ => None,
-        }?;
+            6 => (
+                hex_byte(bytes[0], bytes[1])?,
+                hex_byte(bytes[2], bytes[3])?,
+                hex_byte(bytes[4], bytes[5])?,
+                255,
+            ),
+            8 => (
+                hex_byte(bytes[0], bytes[1])?,
+                hex_byte(bytes[2], bytes[3])?,
+                hex_byte(bytes[4], bytes[5])?,
+                hex_byte(bytes[6], bytes[7])?,
+            ),
+            _ => return None,
+        };
+        let bytes = (r, g, b, a);
         let alpha = if bytes.3 == 255 {
             None
         } else {
@@ -1461,56 +1463,45 @@ impl<'a> Cursor<'a> {
             .map_err(|_| ColorParseError::Component)
     }
 
-    fn parse_none_number(&mut self) -> Result<Option<f32>, ColorParseError> {
+    fn try_consume_none(&mut self) -> bool {
         self.skip_ws();
-        if self.peek() == Some(b'n')
-            && self.pos + 4 <= self.input.len()
-            && self.input[self.pos..self.pos + 4].eq_ignore_ascii_case("none")
-        {
+        let matches_none = self
+            .input
+            .as_bytes()
+            .get(self.pos..self.pos + 4)
+            .is_some_and(|bytes| bytes.eq_ignore_ascii_case(b"none"));
+        if matches_none {
             self.pos += 4;
-            Ok(None)
-        } else {
-            self.parse_number().map(Some)
         }
+        matches_none
+    }
+
+    fn parse_none_number(&mut self) -> Result<Option<f32>, ColorParseError> {
+        if self.try_consume_none() {
+            return Ok(None);
+        }
+        self.parse_number().map(Some)
     }
 
     fn parse_none_pct_or_number(&mut self) -> Result<Option<(f32, bool)>, ColorParseError> {
-        self.skip_ws();
-        if self.peek() == Some(b'n')
-            && self.pos + 4 <= self.input.len()
-            && self.input[self.pos..self.pos + 4].eq_ignore_ascii_case("none")
-        {
-            self.pos += 4;
-            Ok(None)
-        } else {
-            self.parse_pct_or_number().map(Some)
+        if self.try_consume_none() {
+            return Ok(None);
         }
+        self.parse_pct_or_number().map(Some)
     }
 
     fn parse_none_percentage(&mut self) -> Result<Option<Percentage>, ColorParseError> {
-        self.skip_ws();
-        if self.peek() == Some(b'n')
-            && self.pos + 4 <= self.input.len()
-            && self.input[self.pos..self.pos + 4].eq_ignore_ascii_case("none")
-        {
-            self.pos += 4;
-            Ok(None)
-        } else {
-            self.parse_percentage().map(Some)
+        if self.try_consume_none() {
+            return Ok(None);
         }
+        self.parse_percentage().map(Some)
     }
 
     fn parse_none_hue(&mut self) -> Result<Option<f32>, ColorParseError> {
-        self.skip_ws();
-        if self.peek() == Some(b'n')
-            && self.pos + 4 <= self.input.len()
-            && self.input[self.pos..self.pos + 4].eq_ignore_ascii_case("none")
-        {
-            self.pos += 4;
-            Ok(None)
-        } else {
-            self.parse_hue().map(Some)
+        if self.try_consume_none() {
+            return Ok(None);
         }
+        self.parse_hue().map(Some)
     }
 
     /// Parse a number that may be followed by `%`. Returns the raw
@@ -2143,6 +2134,14 @@ fn parse_color_inner(input: &str) -> Result<Color, ColorParseError> {
     let mut c = Cursor::new(input.trim());
     let color = c.parse_color_value()?;
     Ok(color)
+}
+
+fn hex_nibble(byte: u8) -> Option<u8> {
+    (byte as char).to_digit(16).map(|d| d as u8)
+}
+
+fn hex_byte(high: u8, low: u8) -> Option<u8> {
+    Some((hex_nibble(high)? << 4) | hex_nibble(low)?)
 }
 
 impl Color {
@@ -3134,6 +3133,29 @@ mod tests {
     #[test]
     fn parse_bad_hex() {
         assert!(Color::parse("#xyz").is_err());
+    }
+
+    #[test]
+    fn hex_rejects_non_ascii_without_panicking() {
+        let cases = ["#éa", "#éé", "#ééa", "#éééé", "#éééééé", "#éééééééé"];
+        for input in cases {
+            assert_eq!(Color::hex(input), None, "expected None for {input:?}");
+            assert!(Color::parse(input).is_err(), "expected Err for {input:?}");
+        }
+    }
+
+    #[test]
+    fn none_keyword_rejects_non_ascii_without_panicking() {
+        let cases = [
+            "rgb(néé 0 0)",
+            "rgb(0 néé 0)",
+            "rgb(0 0 néé)",
+            "hsl(néé 0% 0%)",
+            "rgb(0 0 0 / néé)",
+        ];
+        for input in cases {
+            assert!(Color::parse(input).is_err(), "expected Err for {input:?}");
+        }
     }
 
     #[test]
