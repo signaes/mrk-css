@@ -96,7 +96,7 @@ mod tests {
     fn display_fit_content() {
         let cases: [(Sizing, &str); 2] = [
             (
-                Sizing::fit_content_length(Length::px(200.0)),
+                Sizing::fit_content_length(Length::px(200.0).unwrap()),
                 "fit-content(200px)",
             ),
             (

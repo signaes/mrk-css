@@ -144,15 +144,15 @@ mod tests {
     fn display_env_with_length_fallback() {
         let cases: [((&str, Length), &str); 3] = [
             (
-                ("safe-area-inset-top", Length::px(0.0)),
+                ("safe-area-inset-top", Length::px(0.0).unwrap()),
                 "env(safe-area-inset-top, 0px)",
             ),
             (
-                ("safe-area-inset-top", Length::em(1.5)),
+                ("safe-area-inset-top", Length::em(1.5).unwrap()),
                 "env(safe-area-inset-top, 1.5em)",
             ),
             (
-                ("safe-area-inset-top", Length::rem(1.0)),
+                ("safe-area-inset-top", Length::rem(1.0).unwrap()),
                 "env(safe-area-inset-top, 1rem)",
             ),
         ];

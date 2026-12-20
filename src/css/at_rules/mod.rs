@@ -975,7 +975,7 @@ mod tests {
         let at = AtRule::scope_to(".card", ".content")
             .rule(|r| {
                 r.selector(Selector::type_("h1"))
-                    .property("font-size", Length::px(24.0))
+                    .property("font-size", Length::px(24.0).unwrap())
             })
             .build();
         let s = at.to_string();
@@ -986,7 +986,7 @@ mod tests {
     #[test]
     fn builder_page_constructor() {
         let at = AtRule::page_pseudo(":first")
-            .property("margin", Length::px(20.0))
+            .property("margin", Length::px(20.0).unwrap())
             .build();
         let s = at.to_string();
         assert!(s.contains("@page :first"));

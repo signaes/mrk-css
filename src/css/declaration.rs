@@ -138,7 +138,10 @@ mod tests {
     fn declaration_block_decls() {
         let b = DeclarationBlock::new().decls(vec![
             Declaration::new("color", Value::Color(Color::named("red"))),
-            Declaration::new("margin", Value::Length(crate::css::values::Length::px(0.0))),
+            Declaration::new(
+                "margin",
+                Value::Length(crate::css::values::Length::px(0.0).unwrap()),
+            ),
         ]);
         assert_eq!(b.declarations().len(), 2);
     }

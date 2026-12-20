@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn display_mixed() {
         assert_eq!(
-            Position::new2(Length::px(10.0), Length::pct(50.0)).to_string(),
+            Position::new2(Length::px(10.0).unwrap(), Length::pct(50.0).unwrap()).to_string(),
             "10px 50%"
         );
     }

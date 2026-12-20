@@ -183,7 +183,8 @@ and `parse_stylesheet_fallible`; the CSS Color 4 parser and space conversions
 (including out-of-gamut chroma reduction); and the canonical pretty-printer.
 The shared colour value type and CSS named-colour table come from
 `tokens-color`; colour-space math, mixing, gamut mapping and contrast come from
-`color-gamut`.
+`color-gamut`; length values, CSS unit names/suffixes, parsing and formatting
+come from `tokens-length`.
 
 Does not belong: selector matching, specificity, the cascade or computed style
 (`mrk-style`), the markup tree (`mrk`), PDF/screen rendering, file reading,
@@ -237,7 +238,8 @@ Tests currently live beside their module (often inline) and in
 
 - `0.1.x` while the API is still moving; semver after 1.0.
 - Depend on published crates by version (`mrk = "0.10"`,
-  `tokens-color = "0.1.5"`), never a sibling path.
+  `tokens-color = "0.1.5"`, `color-gamut = "0.1.1"`,
+  `tokens-length = "0.2.0"`), never a sibling path.
 
 ## Working with the agent
 

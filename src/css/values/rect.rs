@@ -87,24 +87,24 @@ mod tests {
     fn display_rect_all_lengths() {
         let cases: [(Length, Length, Length, Length, &str); 3] = [
             (
-                Length::px(0.0),
-                Length::px(10.0),
-                Length::px(20.0),
-                Length::px(30.0),
+                Length::px(0.0).unwrap(),
+                Length::px(10.0).unwrap(),
+                Length::px(20.0).unwrap(),
+                Length::px(30.0).unwrap(),
                 "rect(0px, 10px, 20px, 30px)",
             ),
             (
-                Length::em(1.0),
-                Length::em(2.0),
-                Length::em(3.0),
-                Length::em(4.0),
+                Length::em(1.0).unwrap(),
+                Length::em(2.0).unwrap(),
+                Length::em(3.0).unwrap(),
+                Length::em(4.0).unwrap(),
                 "rect(1em, 2em, 3em, 4em)",
             ),
             (
-                Length::pct(50.0),
-                Length::pct(50.0),
-                Length::pct(50.0),
-                Length::pct(50.0),
+                Length::pct(50.0).unwrap(),
+                Length::pct(50.0).unwrap(),
+                Length::pct(50.0).unwrap(),
+                Length::pct(50.0).unwrap(),
                 "rect(50%, 50%, 50%, 50%)",
             ),
         ];
@@ -118,9 +118,9 @@ mod tests {
         let cases: [(RectEdge, RectEdge, RectEdge, RectEdge, &str); 3] = [
             (
                 RectEdge::auto(),
-                Length::px(10.0).into(),
+                Length::px(10.0).unwrap().into(),
                 RectEdge::auto(),
-                Length::px(20.0).into(),
+                Length::px(20.0).unwrap().into(),
                 "rect(auto, 10px, auto, 20px)",
             ),
             (
@@ -131,9 +131,9 @@ mod tests {
                 "rect(auto, auto, auto, auto)",
             ),
             (
-                Length::px(0.0).into(),
+                Length::px(0.0).unwrap().into(),
                 RectEdge::auto(),
-                Length::px(100.0).into(),
+                Length::px(100.0).unwrap().into(),
                 RectEdge::auto(),
                 "rect(0px, auto, 100px, auto)",
             ),

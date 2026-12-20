@@ -9,9 +9,9 @@ use std::fmt;
 
 use crate::css::values::{
     Angle, Attr, Calc, Color, Counter, CssString, CustomProperty, EasingFunction, Env, EnvFallback,
-    Filter, FitContent, Frequency, GlobalKeyword, Ident, Integer, JumpTerm, Length, Number,
-    Percentage, Position, Ratio, Rect, RectEdge, Resolution, Shadow, Sizing, StepPosition, Time,
-    TransformFunction, Url, named_color_srgb,
+    Filter, FitContent, Frequency, GlobalKeyword, Ident, Integer, JumpTerm, Length, LengthUnit,
+    Number, Percentage, Position, Ratio, Rect, RectEdge, Resolution, Shadow, Sizing, StepPosition,
+    Time, TransformFunction, Url, named_color_srgb,
 };
 
 /// A typed CSS property value.
@@ -566,80 +566,43 @@ fn parse_number_with_unit(s: &str) -> Option<Value> {
     // The scanner above only admits valid `f32` syntax (optional sign,
     // digits, one dot followed by a digit).
     let n: f32 = s[..i].parse().ok()?;
-    Some(unit_to_value(n, unit))
+    if let Some(value) = unit_to_value(n, unit) {
+        return Some(value);
+    }
+    Some(Value::Raw(Cow::Owned(format!("{}{}", n, unit))))
 }
 
 /// Map a numeric value + unit string to a typed [`Value`].
-fn unit_to_value(n: f32, unit: &str) -> Value {
+fn unit_to_value(n: f32, unit: &str) -> Option<Value> {
+    if let Some(length_unit) = LengthUnit::from_suffix(unit) {
+        return match length_unit {
+            LengthUnit::Percent => {
+                // The typed value clamps to [0, 100] by design;
+                // out-of-range percentages (valid in CSS, e.g.
+                // `translate(-50%)` or `width: 150%`) stay raw text.
+                if (0.0..=100.0).contains(&n) {
+                    Some(Value::Percentage(Percentage::new(n)))
+                } else {
+                    Some(Value::Raw(Cow::Owned(format!("{n}%"))))
+                }
+            }
+            LengthUnit::Number => None,
+            other => Length::new(n, other).ok().map(Value::Length),
+        };
+    }
     match unit {
-        // Length
-        "px" => Value::Length(Length::px(n)),
-        "em" => Value::Length(Length::em(n)),
-        "rem" => Value::Length(Length::rem(n)),
-        "ex" => Value::Length(Length::ex(n)),
-        "ch" => Value::Length(Length::ch(n)),
-        "cap" => Value::Length(Length::cap(n)),
-        "rcap" => Value::Length(Length::rcap(n)),
-        "lh" => Value::Length(Length::lh(n)),
-        "rlh" => Value::Length(Length::rlh(n)),
-        "vw" => Value::Length(Length::vw(n)),
-        "vh" => Value::Length(Length::vh(n)),
-        "vmin" => Value::Length(Length::vmin(n)),
-        "vmax" => Value::Length(Length::vmax(n)),
-        "vi" => Value::Length(Length::vi(n)),
-        "vb" => Value::Length(Length::vb(n)),
-        "svw" => Value::Length(Length::svw(n)),
-        "svh" => Value::Length(Length::svh(n)),
-        "svmin" => Value::Length(Length::svmin(n)),
-        "svmax" => Value::Length(Length::svmax(n)),
-        "svi" => Value::Length(Length::svi(n)),
-        "svb" => Value::Length(Length::svb(n)),
-        "lvw" => Value::Length(Length::lvw(n)),
-        "lvh" => Value::Length(Length::lvh(n)),
-        "lvmin" => Value::Length(Length::lvmin(n)),
-        "lvmax" => Value::Length(Length::lvmax(n)),
-        "lvi" => Value::Length(Length::lvi(n)),
-        "lvb" => Value::Length(Length::lvb(n)),
-        "dvw" => Value::Length(Length::dvw(n)),
-        "dvh" => Value::Length(Length::dvh(n)),
-        "dvmin" => Value::Length(Length::dvmin(n)),
-        "dvmax" => Value::Length(Length::dvmax(n)),
-        "dvi" => Value::Length(Length::dvi(n)),
-        "dvb" => Value::Length(Length::dvb(n)),
-        "cqw" => Value::Length(Length::cqw(n)),
-        "cqh" => Value::Length(Length::cqh(n)),
-        "cqi" => Value::Length(Length::cqi(n)),
-        "cqb" => Value::Length(Length::cqb(n)),
-        "cqmin" => Value::Length(Length::cqmin(n)),
-        "cqmax" => Value::Length(Length::cqmax(n)),
-        "cm" => Value::Length(Length::cm(n)),
-        "mm" => Value::Length(Length::mm(n)),
-        "in" => Value::Length(Length::inches(n)),
-        "pt" => Value::Length(Length::pt(n)),
-        "pc" => Value::Length(Length::pc(n)),
-        "fr" => Value::Length(Length::fr(n)),
-        // Percentage — the typed value clamps to [0, 100] by design;
-        // out-of-range percentages (valid in CSS, e.g. `translate(-50%)`
-        // or `width: 150%`) are kept verbatim as raw text instead.
-        "%" if (0.0..=100.0).contains(&n) => Value::Percentage(Percentage::new(n)),
-        "%" => Value::Raw(Cow::Owned(format!("{n}%"))),
-        // Angle
-        "deg" => Value::Angle(Angle::deg(n)),
-        "rad" => Value::Angle(Angle::rad(n)),
-        "grad" => Value::Angle(Angle::grad(n)),
-        "turn" => Value::Angle(Angle::turn(n)),
-        // Time
-        "s" => Value::Time(Time::s(n)),
-        "ms" => Value::Time(Time::ms(n)),
-        // Frequency
-        "hz" => Value::Frequency(Frequency::hz(n)),
-        "khz" => Value::Frequency(Frequency::khz(n)),
-        // Resolution
-        "dpi" => Value::Resolution(Resolution::dpi(n)),
-        "dpcm" => Value::Resolution(Resolution::dpcm(n)),
-        "x" => Value::Resolution(Resolution::x(n)),
-        // Unknown unit — fall back to raw (caller will handle).
-        _ => Value::Raw(Cow::Owned(format!("{}{}", n, unit))),
+        "deg" => Some(Value::Angle(Angle::deg(n))),
+        "rad" => Some(Value::Angle(Angle::rad(n))),
+        "grad" => Some(Value::Angle(Angle::grad(n))),
+        "turn" => Some(Value::Angle(Angle::turn(n))),
+        "s" => Some(Value::Time(Time::s(n))),
+        "ms" => Some(Value::Time(Time::ms(n))),
+        "hz" => Some(Value::Frequency(Frequency::hz(n))),
+        "khz" => Some(Value::Frequency(Frequency::khz(n))),
+        "dpi" => Some(Value::Resolution(Resolution::dpi(n))),
+        "dpcm" => Some(Value::Resolution(Resolution::dpcm(n))),
+        "x" => Some(Value::Resolution(Resolution::x(n))),
+        _ => None,
     }
 }
 
@@ -1067,8 +1030,8 @@ fn try_transform_factory(name: &str, args: &[Value]) -> Option<TransformFunction
     fn length(v: &Value) -> Option<Length> {
         match v {
             Value::Length(l) => Some(*l),
-            Value::Number(n) if n.value() == 0.0 => Some(Length::px(0.0)),
-            Value::Integer(i) if i.value() == 0 => Some(Length::px(0.0)),
+            Value::Number(n) if n.value() == 0.0 => Length::new(0.0, LengthUnit::Px).ok(),
+            Value::Integer(i) if i.value() == 0 => Length::new(0.0, LengthUnit::Px).ok(),
             _ => None,
         }
     }
@@ -1096,7 +1059,10 @@ fn try_transform_factory(name: &str, args: &[Value]) -> Option<TransformFunction
         },
         "translate" => match flat.as_slice() {
             // `translate(x)` is `translate(x, 0)`.
-            [x] => length(x).map(|x| TransformFunction::Translate(x, Length::px(0.0))),
+            [x] => {
+                let zero = Length::new(0.0, LengthUnit::Px).ok()?;
+                length(x).map(|x| TransformFunction::Translate(x, zero))
+            }
             [x, y] => length(x)
                 .zip(length(y))
                 .map(|(x, y)| TransformFunction::Translate(x, y)),
@@ -1323,8 +1289,12 @@ fn try_rect_factory(name: &str, args: &[Value]) -> Option<Rect> {
                 Some(RectEdge::Auto)
             }
             Value::Length(l) => Some(RectEdge::Length(*l)),
-            Value::Integer(i) if i.value() == 0 => Some(RectEdge::Length(Length::px(0.0))),
-            Value::Number(n) if n.value() == 0.0 => Some(RectEdge::Length(Length::px(0.0))),
+            Value::Integer(i) if i.value() == 0 => {
+                Length::new(0.0, LengthUnit::Px).ok().map(RectEdge::Length)
+            }
+            Value::Number(n) if n.value() == 0.0 => {
+                Length::new(0.0, LengthUnit::Px).ok().map(RectEdge::Length)
+            }
             _ => None,
         }
     }
@@ -1472,7 +1442,7 @@ mod tests {
 
     #[test]
     fn value_from_length() {
-        let v: Value = Length::px(16.0).into();
+        let v: Value = Length::px(16.0).unwrap().into();
         assert!(format!("{:?}", v).contains("Length("));
     }
 
@@ -1550,8 +1520,8 @@ mod tests {
 
     #[test]
     fn value_from_shadow() {
-        let v: Value = Shadow::new(Length::px(2.0), Length::px(2.0))
-            .blur(Length::px(4.0))
+        let v: Value = Shadow::new(Length::px(2.0).unwrap(), Length::px(2.0).unwrap())
+            .blur(Length::px(4.0).unwrap())
             .color(Color::named("red"))
             .into();
         assert!(format!("{:?}", v).contains("Shadow("));
@@ -1571,7 +1541,7 @@ mod tests {
 
     #[test]
     fn value_display_length() {
-        assert_eq!(Value::Length(Length::px(16.0)).to_string(), "16px");
+        assert_eq!(Value::Length(Length::px(16.0).unwrap()).to_string(), "16px");
     }
 
     #[test]
@@ -1604,8 +1574,8 @@ mod tests {
     #[test]
     fn value_display_list() {
         let v = Value::List(vec![
-            Value::Length(Length::px(8.0)),
-            Value::Length(Length::px(16.0)),
+            Value::Length(Length::px(8.0).unwrap()),
+            Value::Length(Length::px(16.0).unwrap()),
         ]);
         assert_eq!(v.to_string(), "8px 16px");
     }
@@ -2000,7 +1970,7 @@ mod tests {
                 "top left",
             ),
             (
-                Position::new2(Length::px(10.0), Length::pct(50.0)),
+                Position::new2(Length::px(10.0).unwrap(), Length::pct(50.0).unwrap()),
                 "10px 50%",
             ),
             (Position::new(PositionKeyword::Bottom), "bottom"),
@@ -2484,6 +2454,28 @@ mod tests {
         ] {
             assert_eq!(parse_value(input).to_string(), want, "input: {input}");
         }
+    }
+
+    #[test]
+    fn unit_to_value_uses_tokens_length_suffixes() {
+        let suffixes = [
+            "px", "cm", "mm", "in", "pt", "pc", "q", "em", "rem", "ex", "ch", "cap", "rcap", "lh",
+            "rlh", "vw", "vh", "vmin", "vmax", "vi", "vb", "svw", "svh", "svmin", "svmax", "svi",
+            "svb", "lvw", "lvh", "lvmin", "lvmax", "lvi", "lvb", "dvw", "dvh", "dvmin", "dvmax",
+            "dvi", "dvb", "cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax", "fr", "%",
+        ];
+        for suffix in suffixes {
+            let value = unit_to_value(1.5, suffix).unwrap();
+            if suffix == "%" {
+                assert!(matches!(value, Value::Percentage(_)));
+            } else {
+                let expected = Length::new(1.5, LengthUnit::from_suffix(suffix).unwrap()).unwrap();
+                assert!(matches!(value, Value::Length(length) if length == expected));
+            }
+        }
+        assert!(unit_to_value(1.5, "").is_none());
+        assert!(unit_to_value(1.5, "bogus").is_none());
+        assert!(unit_to_value(f32::NAN, "px").is_none());
     }
 
     #[test]

@@ -36,8 +36,8 @@ fn single_rule_with_multiple_declarations() {
         .rule(|r| {
             r.selector(Selector::class("card"))
                 .background_color(Color::named("white"))
-                .padding(Length::px(16.0))
-                .border_radius(Length::px(8.0))
+                .padding(Length::px(16.0).unwrap())
+                .border_radius(Length::px(8.0).unwrap())
         })
         .build();
     let css = sheet.render();
@@ -65,11 +65,11 @@ fn multiple_rules() {
     let sheet = StyleSheet::new()
         .rule(|r| {
             r.selector(Selector::type_("h1"))
-                .font_size(Length::px(32.0))
+                .font_size(Length::px(32.0).unwrap())
         })
         .rule(|r| {
             r.selector(Selector::type_("h2"))
-                .font_size(Length::px(24.0))
+                .font_size(Length::px(24.0).unwrap())
         })
         .build();
     let css = sheet.render();
@@ -107,7 +107,10 @@ fn rule_with_nest_at_rule() {
         .rule(|r| {
             r.selector(Selector::class("responsive")).nest_at_rule(
                 AtRule::media("(max-width: 600px)")
-                    .rule(|r| r.selector(Selector::class("&")).width(Length::pct(100.0)))
+                    .rule(|r| {
+                        r.selector(Selector::class("&"))
+                            .width(Length::pct(100.0).unwrap())
+                    })
                     .build(),
             )
         })
@@ -124,7 +127,7 @@ fn media_at_rule_with_rules() {
             AtRule::media("(min-width: 800px)")
                 .rule(|r| {
                     r.selector(Selector::class("container"))
-                        .width(Length::px(750.0))
+                        .width(Length::px(750.0).unwrap())
                 })
                 .build(),
         )
@@ -218,12 +221,15 @@ fn import_at_rule() {
 #[test]
 fn mixed_rules_and_at_rules() {
     let sheet = StyleSheet::new()
-        .rule(|r| r.selector(Selector::type_("body")).margin(Length::px(0.0)))
+        .rule(|r| {
+            r.selector(Selector::type_("body"))
+                .margin(Length::px(0.0).unwrap())
+        })
         .at_rule(
             AtRule::media("print")
                 .rule(|r| {
                     r.selector(Selector::type_("body"))
-                        .font_size(Length::pt(12.0))
+                        .font_size(Length::pt(12.0).unwrap())
                 })
                 .build(),
         )
@@ -240,9 +246,9 @@ fn chain_rules_with_all_property_types() {
             r.selector(Selector::class("demo"))
                 .color(Color::named("red"))
                 .background_color(Color::named("blue"))
-                .font_size(Length::px(16.0))
-                .margin(Length::px(10.0))
-                .padding(Length::px(20.0))
+                .font_size(Length::px(16.0).unwrap())
+                .margin(Length::px(10.0).unwrap())
+                .padding(Length::px(20.0).unwrap())
                 .display("flex")
                 .position("relative")
                 .opacity(0.5f32)
@@ -261,8 +267,8 @@ fn rule_with_shorthand_and_longhand() {
     let sheet = StyleSheet::new()
         .rule(|r| {
             r.selector(Selector::class("box"))
-                .margin(Length::px(10.0))
-                .margin_top(Length::px(0.0))
+                .margin(Length::px(10.0).unwrap())
+                .margin_top(Length::px(0.0).unwrap())
         })
         .build();
     let css = sheet.render();
@@ -292,7 +298,7 @@ fn nested_blocks_preserve_declarations() {
                     n.selector(Selector::class("& .child"))
                         .color(Color::named("gray"))
                 })
-                .font_size(Length::px(14.0))
+                .font_size(Length::px(14.0).unwrap())
         })
         .build();
     let css = sheet.render();
@@ -755,7 +761,7 @@ fn css_macro_interpolate_typed_values() {
     let sheet = crate::css! {
         .a {
             color: { Color::rgb(255, 0, 0) };
-            width: { Length::px(8.0) };
+            width: { Length::px(8.0).unwrap() };
             opacity: { 0.5f32 };
             z-index: { 10i32 };
         }

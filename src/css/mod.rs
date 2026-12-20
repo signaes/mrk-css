@@ -9,8 +9,9 @@
 //! The crate depends on [`mrk`](https://github.com/signaes/mrk) for the
 //! [`Renderable`] trait and the [`Node`](mrk::Node) conversion,
 //! `tokens-color` for the shared colour value and named-colour table,
-//! and `color-gamut` for colour-space math, mixing, gamut mapping and
-//! contrast.
+//! `color-gamut` for colour-space math, mixing, gamut mapping and
+//! contrast, and `tokens-length` for CSS length values, units, parsing
+//! and formatting.
 //!
 //! ## Quick start
 //!
@@ -22,13 +23,16 @@
 //! let sheet = StyleSheet::new()
 //!     .rule(|s| s.selector(Selector::class("btn")).block(|r| {
 //!         r.color(Color::named("rebeccapurple"))
-//!          .padding(Value::List(vec![Length::px(8.0).into(), Length::px(16.0).into()]))
+//!          .padding(Value::List(vec![
+//!              Length::px(8.0).unwrap().into(),
+//!              Length::px(16.0).unwrap().into(),
+//!          ]))
 //!          .background_color(Color::named("white"))
 //!     }))
 //!     .at_rule(
 //!         AtRule::media("(min-width: 800px)")
 //!             .rule(|s| s.selector(Selector::class("btn")).block(|r| {
-//!                 r.font_size(Length::px(18.0))
+//!                 r.font_size(Length::px(18.0).unwrap())
 //!             }))
 //!             .build(),
 //!     )

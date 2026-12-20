@@ -31,8 +31,9 @@ let css = sheet.render();
 
 `mrk-css` depends on `mrk` for the `Renderable` trait and the
 `StyleSheet → Node` conversion, on `tokens-color` for the shared colour
-value and named-colour table, and on `color-gamut` for colour-space
-math, mixing, gamut mapping and contrast.
+value and named-colour table, on `color-gamut` for colour-space math,
+mixing, gamut mapping and contrast, and on `tokens-length` for CSS length
+values, units, parsing and formatting.
 
 ## License
 

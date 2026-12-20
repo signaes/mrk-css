@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn display_filter_functions() {
         let cases: [(Filter, &str); 10] = [
-            (Filter::blur(Length::px(5.0)), "blur(5px)"),
+            (Filter::blur(Length::px(5.0).unwrap()), "blur(5px)"),
             (Filter::brightness(1.5), "brightness(1.5)"),
             (Filter::contrast(0.8), "contrast(0.8)"),
             (Filter::grayscale(0.5), "grayscale(0.5)"),
@@ -119,7 +119,8 @@ mod tests {
             (Filter::sepia(0.3), "sepia(0.3)"),
             (
                 Filter::drop_shadow(
-                    Shadow::new(Length::px(2.0), Length::px(2.0)).blur(Length::px(4.0)),
+                    Shadow::new(Length::px(2.0).unwrap(), Length::px(2.0).unwrap())
+                        .blur(Length::px(4.0).unwrap()),
                 ),
                 "drop-shadow(2px 2px 4px)",
             ),

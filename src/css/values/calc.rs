@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use super::{Angle, Frequency, Length, Number, Percentage, Resolution, Time};
+use super::{Angle, Frequency, Length, LengthUnit, Number, Percentage, Resolution, Time};
 
 /// A CSS mathematical function value.
 ///
@@ -470,54 +470,14 @@ fn value_with_unit(value: f32, unit: &str) -> Option<CalcValue> {
         return Some(CalcValue::Number(Number::from(value)));
     }
     let unit = unit.to_ascii_lowercase();
+    if let Some(length_unit) = LengthUnit::from_suffix(&unit) {
+        return match length_unit {
+            LengthUnit::Percent => Some(CalcValue::Percentage(Percentage::from_raw(value))),
+            LengthUnit::Number => None,
+            other => Length::new(value, other).ok().map(CalcValue::Length),
+        };
+    }
     match unit.as_str() {
-        "%" => Some(CalcValue::Percentage(Percentage::from_raw(value))),
-        "px" => Some(CalcValue::Length(Length::px(value))),
-        "em" => Some(CalcValue::Length(Length::em(value))),
-        "rem" => Some(CalcValue::Length(Length::rem(value))),
-        "ex" => Some(CalcValue::Length(Length::ex(value))),
-        "ch" => Some(CalcValue::Length(Length::ch(value))),
-        "cap" => Some(CalcValue::Length(Length::cap(value))),
-        "rcap" => Some(CalcValue::Length(Length::rcap(value))),
-        "lh" => Some(CalcValue::Length(Length::lh(value))),
-        "rlh" => Some(CalcValue::Length(Length::rlh(value))),
-        "vw" => Some(CalcValue::Length(Length::vw(value))),
-        "vh" => Some(CalcValue::Length(Length::vh(value))),
-        "vmin" => Some(CalcValue::Length(Length::vmin(value))),
-        "vmax" => Some(CalcValue::Length(Length::vmax(value))),
-        "vi" => Some(CalcValue::Length(Length::vi(value))),
-        "vb" => Some(CalcValue::Length(Length::vb(value))),
-        "svw" => Some(CalcValue::Length(Length::svw(value))),
-        "svh" => Some(CalcValue::Length(Length::svh(value))),
-        "svmin" => Some(CalcValue::Length(Length::svmin(value))),
-        "svmax" => Some(CalcValue::Length(Length::svmax(value))),
-        "svi" => Some(CalcValue::Length(Length::svi(value))),
-        "svb" => Some(CalcValue::Length(Length::svb(value))),
-        "lvw" => Some(CalcValue::Length(Length::lvw(value))),
-        "lvh" => Some(CalcValue::Length(Length::lvh(value))),
-        "lvmin" => Some(CalcValue::Length(Length::lvmin(value))),
-        "lvmax" => Some(CalcValue::Length(Length::lvmax(value))),
-        "lvi" => Some(CalcValue::Length(Length::lvi(value))),
-        "lvb" => Some(CalcValue::Length(Length::lvb(value))),
-        "dvw" => Some(CalcValue::Length(Length::dvw(value))),
-        "dvh" => Some(CalcValue::Length(Length::dvh(value))),
-        "dvmin" => Some(CalcValue::Length(Length::dvmin(value))),
-        "dvmax" => Some(CalcValue::Length(Length::dvmax(value))),
-        "dvi" => Some(CalcValue::Length(Length::dvi(value))),
-        "dvb" => Some(CalcValue::Length(Length::dvb(value))),
-        "cqw" => Some(CalcValue::Length(Length::cqw(value))),
-        "cqh" => Some(CalcValue::Length(Length::cqh(value))),
-        "cqi" => Some(CalcValue::Length(Length::cqi(value))),
-        "cqb" => Some(CalcValue::Length(Length::cqb(value))),
-        "cqmin" => Some(CalcValue::Length(Length::cqmin(value))),
-        "cqmax" => Some(CalcValue::Length(Length::cqmax(value))),
-        "cm" => Some(CalcValue::Length(Length::cm(value))),
-        "mm" => Some(CalcValue::Length(Length::mm(value))),
-        "in" => Some(CalcValue::Length(Length::inches(value))),
-        "pt" => Some(CalcValue::Length(Length::pt(value))),
-        "pc" => Some(CalcValue::Length(Length::pc(value))),
-        "q" => Some(CalcValue::Length(Length::q(value))),
-        "fr" => Some(CalcValue::Length(Length::fr(value))),
         "s" => Some(CalcValue::Time(Time::s(value))),
         "ms" => Some(CalcValue::Time(Time::ms(value))),
         "deg" => Some(CalcValue::Angle(Angle::deg(value))),
@@ -643,8 +603,8 @@ mod tests {
     #[test]
     fn display_simple_addition() {
         let calc = Calc::calc(CalcExpr::add_expr(
-            CalcExpr::Value(Length::px(10.0).into()),
-            CalcExpr::Value(Length::px(20.0).into()),
+            CalcExpr::Value(Length::px(10.0).unwrap().into()),
+            CalcExpr::Value(Length::px(20.0).unwrap().into()),
         ));
         assert_eq!(calc.to_string(), "calc(10px + 20px)");
     }
@@ -654,7 +614,7 @@ mod tests {
         let calc = Calc::calc(CalcExpr::sub_expr(
             CalcExpr::Value(Percentage::from_raw(100.0).into()),
             CalcExpr::div_expr(
-                CalcExpr::Value(Length::px(20.0).into()),
+                CalcExpr::Value(Length::px(20.0).unwrap().into()),
                 CalcExpr::Value(Number::from(2.0).into()),
             ),
         ));
@@ -666,7 +626,7 @@ mod tests {
         let calc = Calc::calc(CalcExpr::div_expr(
             CalcExpr::sub_expr(
                 CalcExpr::Value(Percentage::from_raw(100.0).into()),
-                CalcExpr::Value(Length::px(20.0).into()),
+                CalcExpr::Value(Length::px(20.0).unwrap().into()),
             ),
             CalcExpr::Value(Number::from(2.0).into()),
         ));
@@ -677,7 +637,7 @@ mod tests {
     fn display_unary_minus() {
         let calc = Calc::calc(CalcExpr::sub_expr(
             CalcExpr::Value(Percentage::from_raw(100.0).into()),
-            CalcExpr::neg_expr(CalcExpr::Value(Length::px(20.0).into())),
+            CalcExpr::neg_expr(CalcExpr::Value(Length::px(20.0).unwrap().into())),
         ));
         assert_eq!(calc.to_string(), "calc(100% - -20px)");
     }
@@ -686,7 +646,7 @@ mod tests {
     fn display_min_max_clamp() {
         assert_eq!(
             Calc::min(vec![
-                CalcExpr::Value(Length::px(100.0).into()),
+                CalcExpr::Value(Length::px(100.0).unwrap().into()),
                 CalcExpr::Value(Percentage::from_raw(50.0).into()),
             ])
             .to_string(),
@@ -694,7 +654,7 @@ mod tests {
         );
         assert_eq!(
             Calc::max(vec![
-                CalcExpr::Value(Length::px(100.0).into()),
+                CalcExpr::Value(Length::px(100.0).unwrap().into()),
                 CalcExpr::Value(Percentage::from_raw(50.0).into()),
             ])
             .to_string(),
@@ -702,9 +662,9 @@ mod tests {
         );
         assert_eq!(
             Calc::clamp(
-                CalcExpr::Value(Length::px(10.0).into()),
+                CalcExpr::Value(Length::px(10.0).unwrap().into()),
                 CalcExpr::Value(Percentage::from_raw(50.0).into()),
-                CalcExpr::Value(Length::px(100.0).into()),
+                CalcExpr::Value(Length::px(100.0).unwrap().into()),
             )
             .to_string(),
             "clamp(10px, 50%, 100px)"
@@ -777,5 +737,30 @@ mod tests {
         assert!(Calc::parse_function("min", "").is_none());
         assert!(Calc::parse_function("clamp", "10px, 50%").is_none());
         assert!(Calc::parse_function("unknown", "10px").is_none());
+    }
+
+    #[test]
+    fn value_with_unit_uses_tokens_length_suffixes() {
+        let suffixes = [
+            "px", "cm", "mm", "in", "pt", "pc", "q", "em", "rem", "ex", "ch", "cap", "rcap", "lh",
+            "rlh", "vw", "vh", "vmin", "vmax", "vi", "vb", "svw", "svh", "svmin", "svmax", "svi",
+            "svb", "lvw", "lvh", "lvmin", "lvmax", "lvi", "lvb", "dvw", "dvh", "dvmin", "dvmax",
+            "dvi", "dvb", "cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax", "fr", "%",
+        ];
+        for suffix in suffixes {
+            let value = value_with_unit(1.5, suffix).unwrap();
+            if suffix == "%" {
+                assert!(matches!(value, CalcValue::Percentage(_)));
+            } else {
+                let expected_unit = LengthUnit::from_suffix(suffix).unwrap();
+                assert!(matches!(
+                    value,
+                    CalcValue::Length(length) if length.unit() == expected_unit
+                ));
+            }
+        }
+        assert!(value_with_unit(1.5, "PX").is_some());
+        assert!(value_with_unit(1.5, "bogus").is_none());
+        assert!(value_with_unit(f32::NAN, "px").is_none());
     }
 }

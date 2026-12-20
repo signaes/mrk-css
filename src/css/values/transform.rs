@@ -175,26 +175,26 @@ mod tests {
     fn display_translate_functions() {
         let cases: [(TransformFunction, &str); 5] = [
             (
-                TransformFunction::translate_x(Length::px(10.0)),
+                TransformFunction::translate_x(Length::px(10.0).unwrap()),
                 "translateX(10px)",
             ),
             (
-                TransformFunction::translate_y(Length::px(20.0)),
+                TransformFunction::translate_y(Length::px(20.0).unwrap()),
                 "translateY(20px)",
             ),
             (
-                TransformFunction::translate_z(Length::px(30.0)),
+                TransformFunction::translate_z(Length::px(30.0).unwrap()),
                 "translateZ(30px)",
             ),
             (
-                TransformFunction::translate(Length::px(10.0), Length::px(20.0)),
+                TransformFunction::translate(Length::px(10.0).unwrap(), Length::px(20.0).unwrap()),
                 "translate(10px, 20px)",
             ),
             (
                 TransformFunction::translate_3d(
-                    Length::px(10.0),
-                    Length::px(20.0),
-                    Length::px(30.0),
+                    Length::px(10.0).unwrap(),
+                    Length::px(20.0).unwrap(),
+                    Length::px(30.0).unwrap(),
                 ),
                 "translate3d(10px, 20px, 30px)",
             ),

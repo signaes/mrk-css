@@ -118,34 +118,38 @@ mod tests {
     #[test]
     fn display_shadow_variants() {
         let cases: [(Shadow, &str); 6] = [
-            (Shadow::new(Length::px(2.0), Length::px(2.0)), "2px 2px"),
             (
-                Shadow::new(Length::px(2.0), Length::px(2.0)).blur(Length::px(4.0)),
+                Shadow::new(Length::px(2.0).unwrap(), Length::px(2.0).unwrap()),
+                "2px 2px",
+            ),
+            (
+                Shadow::new(Length::px(2.0).unwrap(), Length::px(2.0).unwrap())
+                    .blur(Length::px(4.0).unwrap()),
                 "2px 2px 4px",
             ),
             (
-                Shadow::new(Length::px(2.0), Length::px(2.0))
-                    .blur(Length::px(4.0))
-                    .spread(Length::px(1.0)),
+                Shadow::new(Length::px(2.0).unwrap(), Length::px(2.0).unwrap())
+                    .blur(Length::px(4.0).unwrap())
+                    .spread(Length::px(1.0).unwrap()),
                 "2px 2px 4px 1px",
             ),
             (
-                Shadow::new(Length::px(2.0), Length::px(2.0))
-                    .blur(Length::px(4.0))
+                Shadow::new(Length::px(2.0).unwrap(), Length::px(2.0).unwrap())
+                    .blur(Length::px(4.0).unwrap())
                     .color(Color::named("red")),
                 "2px 2px 4px red",
             ),
             (
-                Shadow::new(Length::px(2.0), Length::px(2.0))
-                    .blur(Length::px(4.0))
+                Shadow::new(Length::px(2.0).unwrap(), Length::px(2.0).unwrap())
+                    .blur(Length::px(4.0).unwrap())
                     .color(Color::named("red"))
                     .inset(),
                 "inset 2px 2px 4px red",
             ),
             (
-                Shadow::new(Length::px(0.0), Length::px(0.0))
-                    .blur(Length::px(10.0))
-                    .spread(Length::px(-2.0))
+                Shadow::new(Length::px(0.0).unwrap(), Length::px(0.0).unwrap())
+                    .blur(Length::px(10.0).unwrap())
+                    .spread(Length::px(-2.0).unwrap())
                     .color(Color::rgba(0, 0, 0, 0.5)),
                 "0px 0px 10px -2px rgba(0, 0, 0, 0.5)",
             ),

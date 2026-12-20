@@ -7,7 +7,7 @@
 mod numeric;
 
 mod length;
-pub use length::{Length, LengthUnit};
+pub use length::{Length, LengthParseError, LengthUnit};
 
 mod percentage;
 pub use percentage::Percentage;

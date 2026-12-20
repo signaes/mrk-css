@@ -642,7 +642,7 @@ mod tests {
             .selector(Selector::class("btn"))
             .block(|b| {
                 b.property("color", Color::named("red"))
-                    .property("padding", crate::css::values::Length::px(8.0))
+                    .property("padding", crate::css::values::Length::px(8.0).unwrap())
             })
             .build();
         assert_eq!(r.declarations.len(), 2);

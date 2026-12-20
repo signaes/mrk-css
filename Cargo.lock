@@ -21,6 +21,7 @@ dependencies = [
  "color-gamut",
  "mrk",
  "tokens-color",
+ "tokens-length",
 ]
 
 [[package]]
@@ -28,3 +29,9 @@ name = "tokens-color"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0f73726f22e37e5baa983caaf2655d6af0d94547894ac50057406d80168bfb26"
+
+[[package]]
+name = "tokens-length"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6fc6d69857d0d93cebd9aa6f30d1c5bee30908ef6cf3e0f2723a5eb8c0f50ad1"
