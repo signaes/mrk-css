@@ -1,20 +1,12 @@
 //! Internal trait for extracting an `f64` from a typed value.
 //!
-//! Used by the color-conversion math in [`super::convert`] so it can
-//! promote `f32` fields (the public-facing precision) to `f64` for
-//! arithmetic without changing the public API. Unit information
-//! (e.g. `px` vs `em`) is preserved on the value type itself and is
-//! not encoded here.
-//!
 //! This trait is `pub(crate)` only — it is not part of the public
 //! surface.
 
 /// Extract the magnitude of a typed value as `f64`.
 ///
 /// For values with units (`Length`, `Time`, `Angle`, …) the unit is
-/// dropped — only the numeric magnitude is returned. The
-/// `convert.rs` math module is responsible for unit conversions when
-/// it needs to combine values across spaces.
+/// dropped — only the numeric magnitude is returned.
 #[allow(dead_code)]
 pub(crate) trait FloatConvert {
     /// Return the value as `f64`.

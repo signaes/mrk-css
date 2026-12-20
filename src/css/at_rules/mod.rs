@@ -383,9 +383,8 @@ impl AtRuleBuilder {
             AtRule::FontFace { declarations, .. } => {
                 declarations.extend(rule.declarations);
             }
-            // Container, Scope, Page, Import, Charset, Namespace
-            // have no rule-builder methods, so no rules can be added
-            // through this path.
+            // At-rules that do not contain child rules ignore the
+            // operation on this builder path.
             _ => {}
         }
     }

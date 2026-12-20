@@ -1,6 +1,4 @@
 //! `Ident` — a CSS identifier (keyword, custom-ident).
-//!
-//! Full implementation lands with Phase 1.9.
 
 /// A CSS identifier: a keyword or custom-ident such as `auto`, `solid`,
 /// or a user-defined name.

@@ -17,8 +17,8 @@ use crate::css::values::{
 /// A typed CSS property value.
 ///
 /// Every variant wraps a strongly-typed `values` entry.
-/// `Value::Raw` is `pub(crate)` and used for unknown / custom
-/// property values that bypass the type system.
+/// `Value::Raw` is the escape hatch for unknown or custom property
+/// values that bypass the type system.
 #[derive(Debug, Clone)]
 pub enum Value {
     /// Wraps a `Color` value.
@@ -315,17 +315,16 @@ impl Value {
 
 /// Parse a single-valued CSS string into a typed [`Value`].
 ///
-/// Recognizes (in order):
-/// 1. Hex colors: `#fff`, `#ff0000`
-/// 2. Function notation: `rgb(255, 0, 0)`, `url(img.png)`, etc.
-/// 3. Number + unit: `8px`, `1.5em`, `100%`, `90deg`, `0.3s`, …
-/// 4. Bare integers: `0`, `42`
-/// 5. Bare floats: `1.5`, `-1.5`
-/// 6. Named colors: `red`, `blue`, `rebeccapurple`, … (148 entries)
-/// 7. Easing keywords: `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`
-/// 8. Sizing keywords: `min-content`, `max-content`, `stretch`
-/// 9. Global keywords: `initial`, `inherit`, `unset`, `revert`
-/// 10. Anything else: wrapped as `Value::Identifier`
+/// Recognizes:
+/// 1. Quoted strings (`"…"` / `'…'`) as [`Value::String`]
+/// 2. Function lists and function calls (`rgb(255, 0, 0)`, `url(img.png)`, …)
+/// 3. Hex colors: `#fff`, `#ff0000`
+/// 4. Ratios: `16/9`, `16 / 9`
+/// 5. Number + unit: `8px`, `1.5em`, `100%`, `90deg`, `0.3s`, …
+/// 6. Bare integers and floats: `0`, `42`, `1.5`, `-1.5`
+/// 7. Easing, sizing and global keywords
+/// 8. Named colors: `red`, `blue`, `rebeccapurple`, … (148 entries)
+/// 9. Anything else: wrapped as `Value::Identifier`
 ///
 /// Whitespace around the input is trimmed. Empty / whitespace-only
 /// input becomes `Value::Raw("")`.
@@ -1442,8 +1441,8 @@ pub(crate) fn parse_decl_value(s: &str) -> Value {
 /// ```
 ///
 /// When `shorthand` is present, the generated method accepts
-/// `Into<Value>` but is marked with a doc-comment note that it
-/// accepts a shorthand value. The expansion is otherwise identical.
+/// `Into<Value>` exactly like the other setters; the flag marks that
+/// the property is a CSS shorthand for readability at the call site.
 #[macro_export]
 macro_rules! define_property {
     ($builder:ident, $name:literal => $method:ident, $doc:literal) => {

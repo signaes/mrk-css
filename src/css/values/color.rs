@@ -1,8 +1,7 @@
 //! `Color` and `ColorKind` — typed CSS Color 4 values.
 //!
-//! Phase 1.14 ships the enum, constructors, `Display` round-trip,
-//! and basic `From` impls. The cross-space `Color::into_*` methods
-//! land in Phase 2.
+//! Typed CSS Color 4 values: constructors, `Display` round-trip, `From`
+//! impls, cross-space conversions, and the color parser.
 
 use std::fmt;
 
@@ -306,7 +305,7 @@ impl Color {
         self.kind
     }
 
-    // ── Color-space conversions (Phase 2) ────────────────────────
+    // ── Color-space conversions ─────────────────────────────────
 
     /// Convert to sRGB. Returns `Err` for unresolvable colors
     /// (system colors, `light-dark()`, `currentcolor`, `transparent`
@@ -2796,227 +2795,227 @@ mod tests {
 
     #[test]
     fn parse_rgb_legacy_alpha_invalid() {
-        // rgb(255 0 0 xxx) — bad alpha → L1424 c.parse_number()? fails
+        // rgb(255 0 0 xxx) — bad alpha c.parse_number()? fails
         assert!(Color::parse("rgb(255 0 0 xxx)").is_err());
     }
 
     #[test]
     fn parse_rgb_slash_alpha_invalid() {
-        // rgb(255 0 0 / xxx) — bad alpha → L1422 c.parse_alpha()? fails
+        // rgb(255 0 0 / xxx) — bad alpha c.parse_alpha()? fails
         assert!(Color::parse("rgb(255 0 0 / xxx)").is_err());
     }
 
     #[test]
     fn parse_hsl_slash_alpha_invalid() {
-        // hsl(0deg 0% 0% / xxx) — bad alpha → L1448 c.parse_alpha()? fails
+        // hsl(0deg 0% 0% / xxx) — bad alpha c.parse_alpha()? fails
         assert!(Color::parse("hsl(0deg 0% 0% / xxx)").is_err());
     }
 
     #[test]
     fn parse_hsl_legacy_alpha_invalid() {
-        // hsl(0deg 0% 0% xxx) — bad alpha → L1450 c.parse_number()? fails
+        // hsl(0deg 0% 0% xxx) — bad alpha c.parse_number()? fails
         assert!(Color::parse("hsl(0deg 0% 0% xxx)").is_err());
     }
 
     #[test]
     fn parse_hwb_slash_alpha_invalid() {
-        // hwb(0deg 0% 0% / xxx) — bad alpha → L1474 c.parse_none_number()? fails
+        // hwb(0deg 0% 0% / xxx) — bad alpha c.parse_none_number()? fails
         assert!(Color::parse("hwb(0deg 0% 0% / xxx)").is_err());
     }
 
     #[test]
     fn parse_hwb_legacy_alpha_invalid() {
-        // hwb(0deg 0% 0% xxx) — bad alpha → L1476 c.parse_number()? fails
+        // hwb(0deg 0% 0% xxx) — bad alpha c.parse_number()? fails
         assert!(Color::parse("hwb(0deg 0% 0% xxx)").is_err());
     }
 
     #[test]
     fn parse_hwb_comma_alpha() {
-        // hwb(0deg 0% 0%, 0.5) — comma, no slash → L1472 `}` false branch
+        // hwb(0deg 0% 0%, 0.5) — comma, no slash `}` false branch
         let c = Color::parse("hwb(0deg 0% 0%, 0.5)").unwrap();
         assert!(format!("{:?}", c.kind).contains("Hwb {"));
     }
 
     #[test]
     fn parse_lch_slash_alpha_invalid() {
-        // lch(50% 0 0 / xxx) — bad alpha → L1500 c.parse_alpha()? fails
+        // lch(50% 0 0 / xxx) — bad alpha c.parse_alpha()? fails
         assert!(Color::parse("lch(50% 0 0 / xxx)").is_err());
     }
 
     #[test]
     fn parse_oklab_slash_alpha_invalid() {
-        // oklab(0.6 0.1 0 / xxx) — bad alpha → L1524 c.parse_alpha()? fails
+        // oklab(0.6 0.1 0 / xxx) — bad alpha c.parse_alpha()? fails
         assert!(Color::parse("oklab(0.6 0.1 0 / xxx)").is_err());
     }
 
     #[test]
     fn parse_oklch_slash_alpha_invalid() {
-        // oklch(0.6 0.15 180 / xxx) — bad alpha → L1574 c.parse_alpha()? fails
+        // oklch(0.6 0.15 180 / xxx) — bad alpha c.parse_alpha()? fails
         assert!(Color::parse("oklch(0.6 0.15 180 / xxx)").is_err());
     }
 
     #[test]
     fn parse_color_function_slash_alpha_invalid() {
-        // color(srgb 1 0 0 / xxx) — bad alpha → L1608 c.parse_alpha()? fails
+        // color(srgb 1 0 0 / xxx) — bad alpha c.parse_alpha()? fails
         assert!(Color::parse("color(srgb 1 0 0 / xxx)").is_err());
     }
 
     #[test]
     fn parse_device_cmyk_slash_alpha_invalid() {
-        // device-cmyk(0 1 1 0 / xxx) — bad alpha → L1721 c.parse_alpha()? fails
+        // device-cmyk(0 1 1 0 / xxx) — bad alpha c.parse_alpha()? fails
         assert!(Color::parse("device-cmyk(0 1 1 0 / xxx)").is_err());
     }
 
     #[test]
     fn parse_hsl_bad_saturation() {
-        // hsl(0deg xxx 0%) — bad s → L1443 c.parse_percentage()?
+        // hsl(0deg xxx 0%) — bad s c.parse_percentage()?
         assert!(Color::parse("hsl(0deg xxx 0%)").is_err());
     }
 
     #[test]
     fn parse_hsl_bad_lightness() {
-        // hsl(0deg 0% xxx) — bad l → L1445 c.parse_percentage()?
+        // hsl(0deg 0% xxx) — bad l c.parse_percentage()?
         assert!(Color::parse("hsl(0deg 0% xxx)").is_err());
     }
 
     #[test]
     fn parse_hwb_bad_hue() {
-        // hwb(xxx 0% 0%) — bad h → L1462 c.parse_hue()?
+        // hwb(xxx 0% 0%) — bad h c.parse_hue()?
         assert!(Color::parse("hwb(xxx 0% 0%)").is_err());
     }
 
     #[test]
     fn parse_hwb_bad_white() {
-        // hwb(0deg xxx 0%) — bad w → L1464 c.parse_percentage()?
+        // hwb(0deg xxx 0%) — bad w c.parse_percentage()?
         assert!(Color::parse("hwb(0deg xxx 0%)").is_err());
     }
 
     #[test]
     fn parse_hwb_bad_black() {
-        // hwb(0deg 0% xxx) — bad b → L1466 c.parse_percentage()?
+        // hwb(0deg 0% xxx) — bad b c.parse_percentage()?
         assert!(Color::parse("hwb(0deg 0% xxx)").is_err());
     }
 
     #[test]
     fn parse_lab_bad_l() {
-        // lab(xxx 0 0) — bad l → L1472 c.parse_percentage()? fails
+        // lab(xxx 0 0) — bad l c.parse_percentage()? fails
         assert!(Color::parse("lab(xxx 0 0)").is_err());
     }
 
     #[test]
     fn parse_lab_bad_a() {
-        // lab(50% xxx 0) — bad a → L1476 c.parse_number()?
+        // lab(50% xxx 0) — bad a c.parse_number()?
         assert!(Color::parse("lab(50% xxx 0)").is_err());
     }
 
     #[test]
     fn parse_lab_bad_b() {
-        // lab(50% 0 xxx) — bad b → L1497 c.parse_none_number()?
+        // lab(50% 0 xxx) — bad b c.parse_none_number()?
         assert!(Color::parse("lab(50% 0 xxx)").is_err());
     }
 
     #[test]
     fn parse_lab_slash_alpha_invalid() {
-        // lab(50% 0 0 / xxx) — bad alpha → L1500 c.parse_alpha()? fails
+        // lab(50% 0 0 / xxx) — bad alpha c.parse_alpha()? fails
         assert!(Color::parse("lab(50% 0 0 / xxx)").is_err());
     }
 
     #[test]
     fn parse_lch_bad_l() {
-        // lch(xxx 0 0) — bad l → L1495 c.parse_none_number()?
+        // lch(xxx 0 0) — bad l c.parse_none_number()?
         assert!(Color::parse("lch(xxx 0 0)").is_err());
     }
 
     #[test]
     fn parse_lch_bad_c() {
-        // lch(50% xxx 0) — bad a → L1495 c.parse_none_number()?
+        // lch(50% xxx 0) — bad a c.parse_none_number()?
         assert!(Color::parse("lch(50% xxx 0)").is_err());
     }
 
     #[test]
     fn parse_lch_bad_b() {
-        // lch(50% 0 xxx) — bad b → L1497 c.parse_none_number()?
+        // lch(50% 0 xxx) — bad b c.parse_none_number()?
         assert!(Color::parse("lch(50% 0 xxx)").is_err());
     }
 
     #[test]
     fn parse_lch_bad_h() {
-        // lch(50% 0 0 xxx) — bad h → L1521 c.parse_hue()?
+        // lch(50% 0 0 xxx) — bad h c.parse_hue()?
         assert!(Color::parse("lch(50% 0 0 xxx)").is_err());
     }
 
     #[test]
     fn parse_lch_bad_h_explicit() {
-        // lch(50% 30 0 xxx) — bad h → L1521 c.parse_hue()?
+        // lch(50% 30 0 xxx) — bad h c.parse_hue()?
         assert!(Color::parse("lch(50% 30 0 xxx)").is_err());
     }
 
     #[test]
     fn parse_oklab_bad_l() {
-        // oklab(xxx 0 0) — bad l → L1541 c.parse_pct_or_number()?
+        // oklab(xxx 0 0) — bad l c.parse_pct_or_number()?
         assert!(Color::parse("oklab(xxx 0 0)").is_err());
     }
 
     #[test]
     fn parse_oklab_bad_a() {
-        // oklab(0.6 xxx 0) — bad a → L1544 c.parse_number()?
+        // oklab(0.6 xxx 0) — bad a c.parse_number()?
         assert!(Color::parse("oklab(0.6 xxx 0)").is_err());
     }
 
     #[test]
     fn parse_oklab_bad_b() {
-        // oklab(0.6 0 xxx) — bad b → L1546 c.parse_number()?
+        // oklab(0.6 0 xxx) — bad b c.parse_number()?
         assert!(Color::parse("oklab(0.6 0 xxx)").is_err());
     }
 
     #[test]
     fn parse_oklab_with_percent() {
-        // oklab(60% 0.1 0) — args contains '%' → L1542 if-true branch
+        // oklab(60% 0.1 0) — args contains '%' if-true branch
         let c = Color::parse("oklab(60% 0.1 0)").unwrap();
         assert!(format!("{:?}", c.kind).contains("Oklab {"));
     }
 
     #[test]
     fn parse_oklch_bad_l() {
-        // oklch(xxx 0 0) — bad l → L1566 c.parse_pct_or_number()?
+        // oklch(xxx 0 0) — bad l c.parse_pct_or_number()?
         assert!(Color::parse("oklch(xxx 0 0)").is_err());
     }
 
     #[test]
     fn parse_oklch_bad_c() {
-        // oklch(0.6 xxx 0) — bad c → L1569 c.parse_number()?
+        // oklch(0.6 xxx 0) — bad c c.parse_number()?
         assert!(Color::parse("oklch(0.6 xxx 0)").is_err());
     }
 
     #[test]
     fn parse_oklch_bad_h() {
-        // oklch(0.6 0 xxx) — bad h → L1571 c.parse_hue()?
+        // oklch(0.6 0 xxx) — bad h c.parse_hue()?
         assert!(Color::parse("oklch(0.6 0 xxx)").is_err());
     }
 
     #[test]
     fn parse_oklch_with_percent() {
-        // oklch(60% 0.15 0) — args contains '%' → L1567 if-true branch
+        // oklch(60% 0.15 0) — args contains '%' if-true branch
         let c = Color::parse("oklch(60% 0.15 0)").unwrap();
         assert!(format!("{:?}", c.kind).contains("Oklch {"));
     }
 
     #[test]
     fn parse_color_function_bad_space() {
-        // color(1 0 0) — args starts with digit, parse_ident fails → L1590
+        // color(1 0 0) — args starts with digit, parse_ident fails
         assert!(Color::parse("color(1 0 0)").is_err());
     }
 
     #[test]
     fn parse_color_function_bad_channel() {
-        // color(srgb xxx 0 0) — bad channel → L1597 c.parse_number()?
+        // color(srgb xxx 0 0) — bad channel c.parse_number()?
         assert!(Color::parse("color(srgb xxx 0 0)").is_err());
     }
 
     #[test]
     fn parse_color_mix_bad_space() {
         // color-mix(in xxx, red, blue) — bad space → "srgb" branch never hits
-        // (L1630, L1635 broken paths)
+        // ,  broken paths)
         assert!(Color::parse("color-mix(in xxx, red, blue)").is_err());
     }
 
@@ -3028,7 +3027,7 @@ mod tests {
 
     #[test]
     fn parse_color_mix_oklch() {
-        // color-mix(in oklch, red, blue) — L1635 "oklch" arm
+        // color-mix(in oklch, red, blue) —  "oklch" arm
         let c = Color::parse("color-mix(in oklch, red, blue)").unwrap();
         let m = format!("{:?}", c.kind);
         assert!(m.contains("ColorMix("));
@@ -3056,50 +3055,50 @@ mod tests {
 
     #[test]
     fn parse_color_mix_bad_percentage() {
-        // L1673 c.parse_percentage()?
+        //  c.parse_percentage()?
         assert!(Color::parse("color-mix(in srgb, red, blue xxx)").is_err());
     }
 
     #[test]
     fn parse_color_mix_extra_left() {
-        // L1696 colors.push(parse_color_inner(left)?)
+        //  colors.push(parse_color_inner(left)?)
         assert!(Color::parse("color-mix(in srgb, red xxx, blue)").is_err());
     }
 
     #[test]
     fn parse_color_mix_extra_trimmed() {
-        // L1700 colors.push(parse_color_inner(trimmed)?)
+        //  colors.push(parse_color_inner(trimmed)?)
         assert!(Color::parse("color-mix(in srgb, red, blue, extra)").is_err());
     }
 
     #[test]
     fn parse_device_cmyk_with_percent() {
-        // device-cmyk(0% 1% 1% 0%) — args contains '%' → L1711 if-true branch
+        // device-cmyk(0% 1% 1% 0%) — args contains '%' if-true branch
         let c = Color::parse("device-cmyk(0% 1% 1% 0%)").unwrap();
         assert!(format!("{:?}", c.kind).contains("DeviceCmyk {"));
     }
 
     #[test]
     fn parse_device_cmyk_bad_c() {
-        // device-cmyk(xxx 1 1 0) — bad c → L1709 c.parse_pct_or_number()?
+        // device-cmyk(xxx 1 1 0) — bad c c.parse_pct_or_number()?
         assert!(Color::parse("device-cmyk(xxx 1 1 0)").is_err());
     }
 
     #[test]
     fn parse_device_cmyk_bad_m() {
-        // device-cmyk(0 xxx 1 0) — bad m → L1714 c.parse_pct_or_number()?
+        // device-cmyk(0 xxx 1 0) — bad m c.parse_pct_or_number()?
         assert!(Color::parse("device-cmyk(0 xxx 1 0)").is_err());
     }
 
     #[test]
     fn parse_device_cmyk_bad_y() {
-        // device-cmyk(0 1 xxx 0) — bad y → L1716 c.parse_pct_or_number()?
+        // device-cmyk(0 1 xxx 0) — bad y c.parse_pct_or_number()?
         assert!(Color::parse("device-cmyk(0 1 xxx 0)").is_err());
     }
 
     #[test]
     fn parse_device_cmyk_bad_k() {
-        // device-cmyk(0 1 1 xxx) — bad k → L1718 c.parse_pct_or_number()?
+        // device-cmyk(0 1 1 xxx) — bad k c.parse_pct_or_number()?
         assert!(Color::parse("device-cmyk(0 1 1 xxx)").is_err());
     }
 
@@ -3121,7 +3120,7 @@ mod tests {
 
     #[test]
     fn cursor_next_at_end_returns_none() {
-        // Covers L1135 `next()` None branch (peek at end of input).
+        // Covers  `next()` None branch (peek at end of input).
         let mut c = Cursor::new("a");
         assert_eq!(c.next(), Some(b'a'));
         assert_eq!(c.next(), None);
@@ -3129,7 +3128,7 @@ mod tests {
 
     #[test]
     fn cursor_next_on_empty_returns_none() {
-        // Covers L1135 `next()` None branch on empty input.
+        // Covers  `next()` None branch on empty input.
         let mut c = Cursor::new("");
         assert_eq!(c.next(), None);
     }
@@ -4417,7 +4416,7 @@ mod tests {
     #[test]
     fn into_rgb_from_color_mix_shorter_hue_diff_lt_neg_180() {
         // Magenta (h≈300) → red (h=0) gives diff = 0-300 = -300, hits the
-        // `else if diff < -180.0` branch in interpolate_hue (L620).
+        // `else if diff < -180.0` branch in interpolate_hue ).
         let c = Color::parse("color-mix(in hsl shorter hue, magenta, red)").unwrap();
         let rgb = c.into_rgb();
         assert!(rgb.is_ok());
@@ -4426,7 +4425,7 @@ mod tests {
     #[test]
     fn into_rgb_from_color_mix_shorter_hue_diff_in_range() {
         // Lime (h=120) → red (h=0) gives diff = 0-120 = -120, in [-180, 180]
-        // → falls through both if branches (L620 false branch).
+        // → falls through both if branches  false branch).
         let c = Color::parse("color-mix(in hsl shorter hue, lime, red)").unwrap();
         let rgb = c.into_rgb();
         assert!(rgb.is_ok());
@@ -4435,7 +4434,7 @@ mod tests {
     #[test]
     fn into_rgb_from_color_mix_decreasing_hue_h2_le_h1() {
         // Blue (h≈240) → red (h=0): h2_adj <= h1, hits the false branch
-        // of `if h2_adj > h1` in interpolate_hue::Decreasing (L638).
+        // of `if h2_adj > h1` in interpolate_hue::Decreasing ).
         let c = Color::parse("color-mix(in hsl decreasing hue, blue, red)").unwrap();
         let rgb = c.into_rgb();
         assert!(rgb.is_ok());
@@ -4483,7 +4482,7 @@ mod tests {
 
     #[test]
     fn alpha_opt_exactly_one_returns_none() {
-        // alpha_opt(1.0) returns None (the `if` branch in L648).
+        // alpha_opt(1.0) returns None (the `if` branch in ).
         assert_eq!(alpha_opt(1.0), None);
     }
 
@@ -5508,7 +5507,7 @@ mod tests {
 
     #[test]
     fn parse_rgb_sign_only() {
-        // Sign without digits hits the `!has_digit` path in parse_number (line 1195).
+        // Sign without digits hits the `!has_digit` path in parse_number in parse_number.
         assert!(Color::parse("rgb(+ 0 0)").is_err());
     }
 
@@ -5545,9 +5544,7 @@ mod tests {
 
     #[test]
     fn parse_oklab_with_slash_alpha() {
-        // oklab() in CSS Color 4 doesn't accept a slash alpha in this
-        // form; coverage for the slash path is exercised by `parse_lch_basic`
-        // / `parse_lab_with_alpha` style tests already.
+        // Plain oklab() without a slash alpha leaves alpha unset.
         let c = Color::parse("oklab(0.5 0 0)").unwrap();
         let (_l, _a, _b, alpha) = as_oklab(&c.kind).expect("expected Oklab");
         assert!(alpha.is_none());
@@ -5766,8 +5763,7 @@ mod tests {
 
     #[test]
     fn parse_all_named_colors() {
-        // All 148 CSS Color 4 named colors must parse. This exercises
-        // every arm of the named color match in `named_to_srgb`.
+        // All 148 CSS Color 4 named colors parse as Named.
         const NAMES: &[&str] = &[
             "aliceblue",
             "antiquewhite",

@@ -6,10 +6,11 @@
 //! attach declarations with strongly-typed property setters, and
 //! render to a canonical pretty-printed CSS string.
 //!
-//! The crate depends on [`mrk`](https://github.com/signaes/mrk) only
-//! for the [`Renderable`] trait and the
-//! [`Node`](mrk::Node) conversion; CSS conversion math and the Color 4
-//! parser are pure functions of the typed values.
+//! The crate depends on [`mrk`](https://github.com/signaes/mrk) for the
+//! [`Renderable`] trait and the [`Node`](mrk::Node) conversion,
+//! `tokens-color` for the shared colour value and named-colour table,
+//! and `color-gamut` for colour-space math, mixing, gamut mapping and
+//! contrast.
 //!
 //! ## Quick start
 //!

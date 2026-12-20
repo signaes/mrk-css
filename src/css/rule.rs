@@ -731,7 +731,7 @@ mod tests {
         assert!(s.contains("@media"));
     }
 
-    // ── New properties (Phase 4 completion) ──────────────────────
+    // ── Extended property setters ────────────────────────────────
 
     #[test]
     fn rule_builder_color_extensions() {
@@ -1266,7 +1266,7 @@ mod tests {
     #[test]
     fn nested_builder_nest_at_rule() {
         // Iterate over both nested blocks (an AtRule and a Rule) so the
-        // matches! assertion at L793 is exercised with both true and false.
+        // matches! assertion is exercised with both true and false.
         let n = NestedBuilder::new()
             .selector(Selector::pseudo_class("hover"))
             .nest_at_rule(AtRule::Media {

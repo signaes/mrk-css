@@ -29,9 +29,10 @@ let sheet = css! {
 let css = sheet.render();
 ```
 
-`mrk-css` depends on `mrk` only for the `Renderable` trait and the
-`StyleSheet → Node` conversion, so a stylesheet can be embedded in a
-markup tree.
+`mrk-css` depends on `mrk` for the `Renderable` trait and the
+`StyleSheet → Node` conversion, on `tokens-color` for the shared colour
+value and named-colour table, and on `color-gamut` for colour-space
+math, mixing, gamut mapping and contrast.
 
 ## License
 

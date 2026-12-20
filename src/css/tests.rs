@@ -302,7 +302,7 @@ fn nested_blocks_preserve_declarations() {
     assert!(css.contains("color: gray;"));
 }
 
-// ── `css!` macro integration tests (v2) ────────────────────────────────
+// ── `css!` macro integration tests ─────────────────────────────────────
 
 #[test]
 fn css_macro_basic_rule() {
@@ -480,7 +480,7 @@ fn css_macro_mixed_list() {
     assert!(css.contains("border: 1px solid rgb(255, 0, 0)"));
 }
 
-// ── `css!` macro integration tests: combined v2 features ────────────
+// ── `css!` macro integration tests: combined features ───────────────
 
 #[test]
 fn css_macro_keyframes_with_important() {
@@ -652,7 +652,7 @@ fn css_macro_out_of_range_percentage() {
     assert!(css.contains("top: -50%;"));
 }
 
-// ── `css!` structural macro: compile-time structure (§18) ───────────
+// ── `css!` structural macro: compile-time structure ─────────────────
 
 #[test]
 fn css_macro_empty_stylesheet() {
@@ -820,7 +820,7 @@ fn css_macro_interpolate_mixed_with_plain_declarations() {
 #[test]
 fn comments_inside_css_macro_are_stripped() {
     // Rust comments never reach the macro: the lexer strips them
-    // before `css!` sees the token stream (project code review §3.8).
+    // before `css!` sees the token stream.
     let sheet = crate::css! {
         /* leading block comment */
         .btn {

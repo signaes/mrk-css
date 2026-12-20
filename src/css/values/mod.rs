@@ -1,8 +1,8 @@
 //! Typed CSS values.
 //!
 //! Each value type in this module is the strongly-typed counterpart
-//! to a CSS lexical form. They power [`crate::css::Value`]
-//! (populated in Phase 3) and [`Color`] (Phase 1.14+).
+//! to a CSS lexical form. They power [`crate::css::Value`] and
+//! [`Color`].
 
 mod numeric;
 
@@ -79,16 +79,13 @@ mod env;
 pub use env::{Env, EnvFallback};
 
 mod color;
-#[allow(unused_imports)]
 pub use color::{
     Color, ColorKind, ColorMix, ColorMixMethod, ColorMixSpace, ColorParseError, ConversionError,
     named_color_srgb,
 };
 
-/// Test-only approximate float equality, hand-rolled so the crate
-/// stays zero-dependency (no `approx` dev-dependency — owner
-/// decision, see the project code review §1.4). Compares with an
-/// absolute epsilon (default `1e-4`).
+/// Test-only approximate float equality, hand-rolled to avoid an extra
+/// dev-dependency. Compares with an absolute epsilon (default `1e-4`).
 #[cfg(test)]
 macro_rules! assert_approx_eq {
     ($a:expr, $b:expr) => {
