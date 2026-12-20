@@ -1406,6 +1406,15 @@ impl<'a> Cursor<'a> {
         self.pos >= self.input.len()
     }
 
+    fn finish(&mut self) -> Result<(), ColorParseError> {
+        self.skip_ws();
+        if self.is_done() {
+            Ok(())
+        } else {
+            Err(ColorParseError::Invalid)
+        }
+    }
+
     fn skip_ws(&mut self) {
         while self.pos < self.input.len() && self.input.as_bytes()[self.pos].is_ascii_whitespace() {
             self.pos += 1;
@@ -1742,9 +1751,8 @@ fn parse_rgb(args: &str) -> Result<Color, ColorParseError> {
             c.skip_ws();
         }
         alpha = Some(c.parse_none_number()?.unwrap_or(1.0));
-    } else if !c.is_done() {
-        alpha = Some(c.parse_none_number()?.unwrap_or(1.0));
     }
+    c.finish()?;
     let alpha = alpha.map(|a| a.clamp(0.0, 1.0));
     let alpha = if alpha == Some(1.0) || alpha.is_none() {
         None
@@ -1771,9 +1779,8 @@ fn parse_hsl(args: &str) -> Result<Color, ColorParseError> {
             c.skip_ws();
         }
         alpha = Some(c.parse_none_number()?.unwrap_or(1.0));
-    } else if !c.is_done() {
-        alpha = Some(c.parse_none_number()?.unwrap_or(1.0));
     }
+    c.finish()?;
     let alpha = alpha.map(|a| a.clamp(0.0, 1.0));
     let alpha = if alpha == Some(1.0) || alpha.is_none() {
         None
@@ -1806,9 +1813,8 @@ fn parse_hwb(args: &str) -> Result<Color, ColorParseError> {
         }
         // `none` is accepted and treated as 1.0 (opaque) → collapses to None.
         alpha = Some(c.parse_none_number()?.unwrap_or(1.0));
-    } else if !c.is_done() {
-        alpha = Some(c.parse_number()?);
     }
+    c.finish()?;
     let alpha = alpha.map(|a| a.clamp(0.0, 1.0));
     let alpha = if alpha == Some(1.0) || alpha.is_none() {
         None
@@ -1832,6 +1838,7 @@ fn parse_lab(args: &str) -> Result<Color, ColorParseError> {
     if c.try_skip_comma() || c.peek() == Some(b'/') {
         alpha = Some(c.parse_alpha()?);
     }
+    c.finish()?;
     let alpha = alpha.map(|a| a.clamp(0.0, 1.0));
     let alpha = if alpha == Some(1.0) || alpha.is_none() {
         None
@@ -1860,6 +1867,7 @@ fn parse_lch(args: &str) -> Result<Color, ColorParseError> {
     if c.try_skip_comma() || c.peek() == Some(b'/') {
         alpha = Some(c.parse_alpha()?);
     }
+    c.finish()?;
     let alpha = alpha.map(|a| a.clamp(0.0, 1.0));
     let alpha = if alpha == Some(1.0) || alpha.is_none() {
         None
@@ -1889,6 +1897,7 @@ fn parse_oklab(args: &str) -> Result<Color, ColorParseError> {
     if c.try_skip_comma() || c.peek() == Some(b'/') {
         alpha = Some(c.parse_alpha()?);
     }
+    c.finish()?;
     let alpha = alpha.map(|a| a.clamp(0.0, 1.0));
     let alpha = if alpha == Some(1.0) || alpha.is_none() {
         None
@@ -1918,6 +1927,7 @@ fn parse_oklch(args: &str) -> Result<Color, ColorParseError> {
     if c.try_skip_comma() || c.peek() == Some(b'/') {
         alpha = Some(c.parse_alpha()?);
     }
+    c.finish()?;
     let alpha = alpha.map(|a| a.clamp(0.0, 1.0));
     let alpha = if alpha == Some(1.0) || alpha.is_none() {
         None
@@ -1956,6 +1966,7 @@ fn parse_color_function(args: &str) -> Result<Color, ColorParseError> {
     if c.peek() == Some(b'/') {
         alpha = Some(c.parse_alpha()?);
     }
+    c.finish()?;
     let alpha = alpha.map(|a| a.clamp(0.0, 1.0));
     let alpha = if alpha == Some(1.0) || alpha.is_none() {
         None
@@ -1989,35 +2000,23 @@ fn parse_color_mix(args: &str) -> Result<Color, ColorParseError> {
         _ => return Err(ColorParseError::UnknownNotation(space_str.to_string())),
     };
     c.skip_ws();
-    let hue_method = if !c.is_done() && c.peek().is_some_and(|b| b.is_ascii_alphabetic()) {
-        // The outer check guarantees the first char is alphabetic, so parse_ident
-        // cannot fail. We use unwrap_or to make the compiler keep the branch.
-        let method = c.parse_ident().unwrap_or("");
-        match method.to_lowercase().as_str() {
-            "shorter" => {
-                c.skip_ws();
-                let _ = c.parse_ident(); // consume "hue"
-                ColorMixMethod::Shorter
-            }
-            "longer" => {
-                c.skip_ws();
-                let _ = c.parse_ident(); // consume "hue"
-                ColorMixMethod::Longer
-            }
-            "increasing" => {
-                c.skip_ws();
-                let _ = c.parse_ident(); // consume "hue"
-                ColorMixMethod::Increasing
-            }
-            "decreasing" => {
-                c.skip_ws();
-                let _ = c.parse_ident(); // consume "hue"
-                ColorMixMethod::Decreasing
-            }
-            _ => ColorMixMethod::Shorter,
-        }
-    } else {
+    let hue_method = if c.is_done() || c.peek() == Some(b',') {
         ColorMixMethod::Shorter
+    } else {
+        let method = c.parse_ident()?;
+        let method = match method.to_ascii_lowercase().as_str() {
+            "shorter" => ColorMixMethod::Shorter,
+            "longer" => ColorMixMethod::Longer,
+            "increasing" => ColorMixMethod::Increasing,
+            "decreasing" => ColorMixMethod::Decreasing,
+            _ => return Err(ColorParseError::Invalid),
+        };
+        c.skip_ws();
+        let hue = c.parse_ident()?;
+        if !hue.eq_ignore_ascii_case("hue") {
+            return Err(ColorParseError::Invalid);
+        }
+        method
     };
     c.try_skip_comma();
     let color_a = c.parse_color_value()?;
@@ -2035,6 +2034,7 @@ fn parse_color_mix(args: &str) -> Result<Color, ColorParseError> {
     } else {
         Some(c.parse_percentage()?.value())
     };
+    c.finish()?;
     let pct = match (pct_a, pct_b) {
         (Some(_), Some(b)) => Percentage::new(b),
         (Some(a), None) => Percentage::new((100.0 - a).clamp(0.0, 100.0)),
@@ -2048,29 +2048,20 @@ fn parse_color_contrast(args: &str) -> Result<Color, ColorParseError> {
     let parts = split_outside_parens(args, b',');
     let mut colors = Vec::new();
     let mut target = None;
-    // parse_color_inner returns Err on empty input. We wrap it to fall back
-    // to a System color, and process all parts (including empty ones) so the
-    // closure's Err branch is exercised when an empty part is encountered.
-    let parse_or_system = |s: &str| -> Color {
-        match parse_color_inner(s) {
-            Ok(c) => c,
-            Err(_) => Color::named(Ident::from(String::new())),
-        }
-    };
     for part in parts {
         let trimmed = part.trim();
         if let Some(rest) = trimmed.strip_prefix("vs ") {
-            target = Some(Box::new(parse_or_system(rest)));
+            target = Some(Box::new(parse_color_inner(rest)?));
             break;
         }
         if let Some(idx) = trimmed.find(" vs ") {
             let left = &trimmed[..idx];
             let right = &trimmed[idx + 4..];
-            colors.push(parse_or_system(left));
-            target = Some(Box::new(parse_or_system(right)));
+            colors.push(parse_color_inner(left)?);
+            target = Some(Box::new(parse_color_inner(right)?));
             break;
         }
-        colors.push(parse_or_system(trimmed));
+        colors.push(parse_color_inner(trimmed)?);
     }
     Ok(Color {
         kind: ColorKind::ColorContrast { colors, target },
@@ -2095,6 +2086,7 @@ fn parse_device_cmyk(args: &str) -> Result<Color, ColorParseError> {
     if c.peek() == Some(b'/') {
         alpha = Some(c.parse_alpha()?);
     }
+    c.finish()?;
     let alpha = alpha.map(|a| a.clamp(0.0, 1.0));
     let alpha = if alpha == Some(1.0) || alpha.is_none() {
         None
@@ -2114,26 +2106,18 @@ fn parse_device_cmyk(args: &str) -> Result<Color, ColorParseError> {
 
 fn parse_light_dark(args: &str) -> Result<Color, ColorParseError> {
     let parts = split_outside_parens(args, b',');
-    if parts.len() < 2 {
+    if parts.len() != 2 {
         return Err(ColorParseError::Invalid);
     }
-    // parse_color_inner returns Err on empty input. We fall back to a System
-    // color so the closure's Err branch is exercised when the light or dark
-    // part is empty.
-    let parse_or_system = |s: &str| -> Color {
-        match parse_color_inner(s) {
-            Ok(c) => c,
-            Err(_) => Color::named(Ident::from(String::new())),
-        }
-    };
-    let light = parse_or_system(parts[0]);
-    let dark = parse_or_system(parts[1]);
+    let light = parse_color_inner(parts[0])?;
+    let dark = parse_color_inner(parts[1])?;
     Ok(Color::light_dark(light, dark))
 }
 
 fn parse_color_inner(input: &str) -> Result<Color, ColorParseError> {
     let mut c = Cursor::new(input.trim());
     let color = c.parse_color_value()?;
+    c.finish()?;
     Ok(color)
 }
 
@@ -2153,6 +2137,10 @@ impl Color {
     /// `hsl()`/`hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`,
     /// `oklch()`, `color()`, `color-mix()`, `color-contrast()`,
     /// `device-cmyk()`, and `light-dark()`.
+    ///
+    /// Missing components written as `none` are accepted but currently
+    /// normalized to 0 (or opaque alpha) in the stored value; the whole
+    /// input must be consumed or parsing returns an error.
     pub fn parse(input: &str) -> Result<Color, ColorParseError> {
         let trimmed = input.trim();
         if trimmed.is_empty() {
@@ -3046,26 +3034,20 @@ mod tests {
 
     #[test]
     fn parse_color_contrast_vs_empty_target() {
-        // First part is "vs " — rest after strip_prefix is empty,
-        // triggering the Err(_) => System color fallback in parse_or_system.
-        let c = Color::parse("color-contrast(vs , wheat)").unwrap();
-        assert!(format!("{:?}", c.kind).contains("ColorContrast {"));
+        assert!(Color::parse("color-contrast(vs , wheat)").is_err());
     }
 
     #[test]
     fn parse_color_contrast_left_empty_in_vs_split() {
-        // First part is " vs red" — left of " vs " is empty,
-        // triggering the Err(_) => System color fallback for the left side.
+        // A leading `vs <target>` sets the target and leaves the color list
+        // empty; it is accepted as written.
         let c = Color::parse("color-contrast( vs red)").unwrap();
         assert!(format!("{:?}", c.kind).contains("ColorContrast {"));
     }
 
     #[test]
     fn parse_color_contrast_right_empty_in_vs_split() {
-        // First part is "red vs " — right of " vs " is empty,
-        // triggering the Err(_) => System color fallback for the right side.
-        let c = Color::parse("color-contrast(red vs )").unwrap();
-        assert!(format!("{:?}", c.kind).contains("ColorContrast {"));
+        assert!(Color::parse("color-contrast(red vs )").is_err());
     }
 
     // ── parse: device-cmyk() ───────────────────────────────────────
@@ -3165,9 +3147,8 @@ mod tests {
     }
 
     #[test]
-    fn parse_rgb_legacy_alpha_no_prefix() {
-        // rgb(255 0 0 0.5) — alpha without prefix → L1424 c.parse_number()?
-        assert!(Color::parse("rgb(255 0 0 0.5)").is_ok());
+    fn parse_rgb_space_alpha_without_separator_is_rejected() {
+        assert!(Color::parse("rgb(255 0 0 0.5)").is_err());
     }
 
     #[test]
@@ -3414,11 +3395,7 @@ mod tests {
 
     #[test]
     fn parse_color_mix_bad_method() {
-        // Unknown method is silently ignored (defaults to Shorter), so L1640
-        // parse_ident() error is unreachable. Document the behavior.
-        let c = Color::parse("color-mix(in hsl bogus, red, blue)").unwrap();
-        let m = format!("{:?}", c.kind);
-        assert!(m.contains("ColorMix("));
+        assert!(Color::parse("color-mix(in hsl bogus, red, blue)").is_err());
     }
 
     #[test]
@@ -3493,16 +3470,12 @@ mod tests {
 
     #[test]
     fn parse_light_dark_empty_light() {
-        // Empty light part triggers parse_or_system Err branch (L1749).
-        let c = Color::parse("light-dark( , blue)").unwrap();
-        assert!(format!("{:?}", c.kind).contains("LightDark {"));
+        assert!(Color::parse("light-dark( , blue)").is_err());
     }
 
     #[test]
     fn parse_light_dark_empty_dark() {
-        // Empty dark part triggers parse_or_system Err branch (L1750).
-        let c = Color::parse("light-dark(red, )").unwrap();
-        assert!(format!("{:?}", c.kind).contains("LightDark {"));
+        assert!(Color::parse("light-dark(red, )").is_err());
     }
 
     #[test]
@@ -4992,10 +4965,8 @@ mod tests {
     }
 
     #[test]
-    fn parse_color_mix_with_unknown_hue_method_defaults_to_shorter() {
-        let c = Color::parse("color-mix(in hsl foo, red, blue)").unwrap();
-        let m = as_color_mix(&c.kind).expect("expected ColorMix");
-        assert_eq!(m.method, ColorMixMethod::Shorter);
+    fn parse_color_mix_with_unknown_hue_method_is_rejected() {
+        assert!(Color::parse("color-mix(in hsl foo, red, blue)").is_err());
     }
 
     #[test]
@@ -5890,6 +5861,27 @@ mod tests {
     }
 
     #[test]
+    fn parse_rejects_trailing_input() {
+        let cases = [
+            "red garbage",
+            "rgb(255 0 0)junk",
+            "hsl(0 100% 50%) extra",
+            "rgb(255 0 0 / 0.5 extra)",
+            "color(srgb 1 0 0)junk",
+            "color-mix(in srgb, red, blue)junk",
+            "color-mix(in hsl longer foo, red, blue)",
+            "color-mix(in hsl longer, red, blue)",
+            "light-dark(red, blue) extra",
+            "light-dark(red, blue, green)",
+            "device-cmyk(0 1 1 0) extra",
+            "oklch(0.5 0.1 90) extra",
+        ];
+        for input in cases {
+            assert!(Color::parse(input).is_err(), "expected Err for {input:?}");
+        }
+    }
+
+    #[test]
     fn parse_rgb_sign_only() {
         // Sign without digits hits the `!has_digit` path in parse_number (line 1195).
         assert!(Color::parse("rgb(+ 0 0)").is_err());
@@ -5953,10 +5945,7 @@ mod tests {
 
     #[test]
     fn parse_color_mix_unknown_hue_method() {
-        // Unknown hue method identifier still parses (fallback to Shorter).
-        let c = Color::parse("color-mix(in hsl baz, red, blue 50%)").unwrap();
-        let m = as_color_mix(&c.kind).expect("expected ColorMix");
-        assert_eq!(m.method, ColorMixMethod::Shorter);
+        assert!(Color::parse("color-mix(in hsl baz, red, blue 50%)").is_err());
     }
 
     #[test]
@@ -6058,9 +6047,7 @@ mod tests {
 
     #[test]
     fn parse_color_contrast_with_double_comma() {
-        // Empty part in the middle — exercises the `continue` branch.
-        let c = Color::parse("color-contrast(red,,blue)").unwrap();
-        let _ = format!("{:?}", c);
+        assert!(Color::parse("color-contrast(red,,blue)").is_err());
     }
 
     #[test]
@@ -6072,11 +6059,7 @@ mod tests {
 
     #[test]
     fn parse_rgb_with_legacy_alpha() {
-        // Space-separated legacy alpha (no comma, no slash) — exercises
-        // the `else if !c.is_done() { alpha = Some(c.parse_number()?) }` branch.
-        let c = Color::parse("rgb(255 0 0 0.5)").unwrap();
-        let (_r, _g, _b, alpha) = as_rgb(&c.kind).expect("expected Rgb");
-        assert_eq!(alpha, Some(0.5));
+        assert!(Color::parse("rgb(255 0 0 0.5)").is_err());
     }
 
     #[test]
@@ -6095,8 +6078,7 @@ mod tests {
 
     #[test]
     fn parse_hsl_legacy_alpha_path2() {
-        // space-separated (no comma) → parse_number branch
-        let _ = Color::parse("hsl(0 100% 50% 0.5)");
+        assert!(Color::parse("hsl(0 100% 50% 0.5)").is_err());
     }
 
     #[test]
@@ -6106,10 +6088,7 @@ mod tests {
 
     #[test]
     fn parse_hwb_legacy_alpha_no_slash() {
-        // hwb(180 20% 30% 0.5) — bare alpha number, no slash, no comma.
-        let c = Color::parse("hwb(180 20% 30% 0.5)").unwrap();
-        let (_h, _w, _b, alpha) = as_hwb(&c.kind).expect("expected Hwb");
-        assert_eq!(alpha, Some(0.5));
+        assert!(Color::parse("hwb(180 20% 30% 0.5)").is_err());
     }
 
     #[test]
