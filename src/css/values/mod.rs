@@ -81,8 +81,8 @@ pub use env::{Env, EnvFallback};
 mod color;
 #[allow(unused_imports)]
 pub use color::{
-    Color, ColorKind, ColorMix, ColorMixMethod, ColorMixSpace, ColorParseError, ColorSpace,
-    ConversionError, named_color_srgb,
+    Color, ColorKind, ColorMix, ColorMixMethod, ColorMixSpace, ColorParseError, ConversionError,
+    named_color_srgb,
 };
 
 /// Test-only approximate float equality, hand-rolled so the crate

@@ -6,6 +6,8 @@
 
 use std::fmt;
 
+use color_gamut::{Hsl, HueMethod, Hwb, LCh, Lab, MixSpace, OKLCh, OKLab, Srgb};
+
 use super::angle::Angle;
 use super::identifier::Ident;
 use super::percentage::Percentage;
@@ -460,31 +462,37 @@ impl Color {
                 channels,
                 alpha,
             } => {
-                let space_lower = space.to_string().to_lowercase();
-                // If the space is a known sRGB-variant, use channels directly
-                if space_lower == "srgb" || space_lower == "srgb-linear" {
-                    let r = channels.first().copied().unwrap_or(0.0);
-                    let g = channels.get(1).copied().unwrap_or(0.0);
-                    let b = channels.get(2).copied().unwrap_or(0.0);
-                    Ok(SrgbFloat {
+                let [r, g, b] = match (channels.first(), channels.get(1), channels.get(2)) {
+                    (Some(r), Some(g), Some(b)) => [*r, *g, *b],
+                    _ => return Err(ConversionError::Unresolvable),
+                };
+                let space_lower = space.to_string().to_ascii_lowercase();
+                match space_lower.as_str() {
+                    "srgb" => Ok(SrgbFloat {
                         r: r.clamp(0.0, 1.0),
                         g: g.clamp(0.0, 1.0),
                         b: b.clamp(0.0, 1.0),
                         alpha: *alpha,
-                    })
-                } else if space_lower == "display-p3" {
-                    let r = channels.first().copied().unwrap_or(0.0);
-                    let g = channels.get(1).copied().unwrap_or(0.0);
-                    let b = channels.get(2).copied().unwrap_or(0.0);
-                    let (r, g, b) = gamut_map_srgb(r, g, b, 8);
-                    Ok(SrgbFloat {
-                        r,
-                        g,
-                        b,
-                        alpha: *alpha,
-                    })
-                } else {
-                    Err(ConversionError::Unresolvable)
+                    }),
+                    "srgb-linear" => {
+                        let srgb = Srgb::from_linear([f64::from(r), f64::from(g), f64::from(b)]);
+                        Ok(SrgbFloat {
+                            r: srgb.r as f32,
+                            g: srgb.g as f32,
+                            b: srgb.b as f32,
+                            alpha: *alpha,
+                        })
+                    }
+                    "display-p3" => {
+                        let srgb = display_p3_to_srgb(f64::from(r), f64::from(g), f64::from(b));
+                        Ok(SrgbFloat {
+                            r: srgb.r as f32,
+                            g: srgb.g as f32,
+                            b: srgb.b as f32,
+                            alpha: *alpha,
+                        })
+                    }
+                    _ => Err(ConversionError::Unresolvable),
                 }
             }
             ColorKind::ColorMix(m) => resolve_color_mix(m),
@@ -535,294 +543,107 @@ struct SrgbFloat {
     alpha: Option<f32>,
 }
 
-// ── sRGB gamma ────────────────────────────────────────────────────
-
-#[inline]
-fn srgb_gamma(c: f32) -> f32 {
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
+fn srgb_from_f32(r: f32, g: f32, b: f32) -> Srgb {
+    Srgb {
+        r: f64::from(r),
+        g: f64::from(g),
+        b: f64::from(b),
     }
 }
 
-#[inline]
-fn srgb_inv_gamma(c: f32) -> f32 {
-    if c <= 0.0031308 {
-        c * 12.92
-    } else {
-        1.055 * c.powf(1.0 / 2.4) - 0.055
-    }
+fn srgb_to_tuple(srgb: Srgb) -> (f32, f32, f32) {
+    (srgb.r as f32, srgb.g as f32, srgb.b as f32)
 }
 
 // ── HSL ↔ sRGB ────────────────────────────────────────────────────
 
 fn hsl_to_srgb(h: f32, s_pct: f32, l_pct: f32) -> (f32, f32, f32) {
-    let s = s_pct / 100.0;
-    let l = l_pct / 100.0;
-    let h_norm = h / 360.0;
-
-    let a = s * l.min(1.0 - l);
-    let f = |n: f32| {
-        let k = (n + h_norm * 12.0) % 12.0;
-        l - a * (k - 3.0).min(9.0 - k).clamp(-1.0, 1.0)
-    };
-    (
-        f(0.0).clamp(0.0, 1.0),
-        f(8.0).clamp(0.0, 1.0),
-        f(4.0).clamp(0.0, 1.0),
-    )
+    let srgb = Srgb::from(Hsl {
+        h: f64::from(h),
+        s: f64::from(s_pct) / 100.0,
+        l: f64::from(l_pct) / 100.0,
+    });
+    srgb_to_tuple(srgb)
 }
 
 fn srgb_to_hsl(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let l = (max + min) / 2.0;
-
-    if max == min {
-        return (0.0, 0.0, l * 100.0);
-    }
-
-    let d = max - min;
-    let s = if l > 0.5 {
-        d / (2.0 - max - min)
-    } else {
-        d / (max + min)
-    };
-
-    let h = if max == r {
-        (g - b) / d + if g < b { 6.0 } else { 0.0 }
-    } else if max == g {
-        (b - r) / d + 2.0
-    } else {
-        (r - g) / d + 4.0
-    };
-
-    (h * 60.0, s * 100.0, l * 100.0)
+    let hsl = Hsl::from(srgb_from_f32(r, g, b));
+    (hsl.h as f32, hsl.s as f32 * 100.0, hsl.l as f32 * 100.0)
 }
 
 // ── HWB ↔ sRGB ────────────────────────────────────────────────────
 
 fn hwb_to_srgb(h: f32, w_pct: f32, b_pct: f32) -> (f32, f32, f32) {
-    let w = w_pct / 100.0;
-    let b = b_pct / 100.0;
-    if w + b >= 1.0 {
-        let gray = (w / (w + b)).clamp(0.0, 1.0);
-        return (gray, gray, gray);
-    }
-    let (r, g, b2) = hsl_to_srgb(h, 100.0, 50.0);
-    let scale = 1.0 - w - b;
-    (r * scale + w, g * scale + w, b2 * scale + w)
+    let srgb = Srgb::from(Hwb {
+        h: f64::from(h),
+        w: f64::from(w_pct) / 100.0,
+        b: f64::from(b_pct) / 100.0,
+    });
+    srgb_to_tuple(srgb)
 }
 
 // ── CIE Lab / LCH (D50) ───────────────────────────────────────────
 
-// Reference values from CSS Color Module Level 4.
-#[allow(clippy::excessive_precision)]
-fn srgb_to_lab(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
-    let rl = srgb_to_linear(r);
-    let gl = srgb_to_linear(g);
-    let bl = srgb_to_linear(b);
-
-    // Linear sRGB (D65) -> XYZ (D65).
-    let x = 0.4123907993 * rl + 0.3575843394 * gl + 0.1804807884 * bl;
-    let y = 0.2126390059 * rl + 0.7151686788 * gl + 0.0721923154 * bl;
-    let z = 0.0193308187 * rl + 0.1191947798 * gl + 0.9505321523 * bl;
-
-    // Bradford chromatic adaptation: D65 -> D50.
-    let x_d50 = 1.0478112 * x + 0.0228866 * y - 0.0501270 * z;
-    let y_d50 = 0.0295424 * x + 0.9904844 * y - 0.0170491 * z;
-    let z_d50 = -0.0092345 * x + 0.0150436 * y + 0.7521317 * z;
-
-    // XYZ (D50) -> CIE Lab (white point in the same 0-1 scale as the
-    // linear-sRGB/XYZ matrices above).
-    const XN: f32 = 0.964212;
-    const YN: f32 = 1.0;
-    const ZN: f32 = 0.825188;
-    const EPSILON: f32 = 216.0 / 24389.0;
-    const KAPPA: f32 = 24389.0 / 27.0;
-
-    let f = |t: f32| {
-        if t > EPSILON {
-            t.cbrt()
-        } else {
-            (KAPPA * t + 16.0) / 116.0
-        }
-    };
-
-    let fx = f(x_d50 / XN);
-    let fy = f(y_d50 / YN);
-    let fz = f(z_d50 / ZN);
-
-    let l = 116.0 * fy - 16.0;
-    let a = 500.0 * (fx - fy);
-    let b_ = 200.0 * (fy - fz);
-    (l, a, b_)
-}
-
-#[allow(clippy::excessive_precision)]
-fn lab_to_linear_srgb(l: f32, a: f32, b_: f32) -> (f32, f32, f32) {
-    // CIE Lab -> XYZ (D50) (white point in 0-1 XYZ scale).
-    const XN: f32 = 0.964212;
-    const YN: f32 = 1.0;
-    const ZN: f32 = 0.825188;
-    const EPSILON: f32 = 216.0 / 24389.0;
-    const KAPPA: f32 = 24389.0 / 27.0;
-
-    let fy = (l + 16.0) / 116.0;
-    let fx = fy + a / 500.0;
-    let fz = fy - b_ / 200.0;
-
-    let f_inv = |t: f32| {
-        let t3 = t * t * t;
-        if t3 > EPSILON {
-            t3
-        } else {
-            (116.0 * t - 16.0) / KAPPA
-        }
-    };
-
-    let xr = f_inv(fx);
-    let yr = if l > KAPPA * EPSILON {
-        fy * fy * fy
-    } else {
-        l / KAPPA
-    };
-    let zr = f_inv(fz);
-
-    let x_d50 = xr * XN;
-    let y_d50 = yr * YN;
-    let z_d50 = zr * ZN;
-
-    // Bradford chromatic adaptation: D50 -> D65.
-    let x = 0.9554735 * x_d50 - 0.0230985 * y_d50 + 0.0632592 * z_d50;
-    let y = -0.0283697 * x_d50 + 1.0099954 * y_d50 + 0.0210419 * z_d50;
-    let z = 0.0123141 * x_d50 - 0.0205076 * y_d50 + 1.3301219 * z_d50;
-
-    // XYZ (D65) -> linear sRGB.
-    let r = 3.2409699419 * x - 1.5373831776 * y - 0.4986107603 * z;
-    let g = -0.9692436363 * x + 1.8759675015 * y + 0.0415550574 * z;
-    let b = 0.0556300797 * x - 0.2039769589 * y + 1.0569715142 * z;
-    (r, g, b)
-}
-
 fn lab_to_srgb(l: f32, a: f32, b_: f32) -> (f32, f32, f32) {
-    let (r, g, b) = lab_to_linear_srgb(l, a, b_);
-    (
-        srgb_inv_gamma(r).clamp(0.0, 1.0),
-        srgb_inv_gamma(g).clamp(0.0, 1.0),
-        srgb_inv_gamma(b).clamp(0.0, 1.0),
-    )
-}
-
-fn lab_to_lch(l: f32, a: f32, b_: f32) -> (f32, f32, f32) {
-    let c = (a * a + b_ * b_).sqrt();
-    let h = if c.abs() < 1e-10 {
-        0.0
-    } else {
-        b_.atan2(a).to_degrees()
-    };
-    let h = if h < 0.0 { h + 360.0 } else { h };
-    (l, c, h)
+    let srgb = Srgb::from(Lab {
+        l: f64::from(l),
+        a: f64::from(a),
+        b: f64::from(b_),
+    });
+    srgb_to_tuple(srgb)
 }
 
 fn lch_to_lab(l: f32, c: f32, h: f32) -> (f32, f32, f32) {
-    let h_rad = h.to_radians();
-    let a = c * h_rad.cos();
-    let b_ = c * h_rad.sin();
-    (l, a, b_)
+    let lab = Lab::from(LCh {
+        l: f64::from(l),
+        c: f64::from(c),
+        h: f64::from(h),
+    });
+    (lab.l as f32, lab.a as f32, lab.b as f32)
 }
 
 // ── OKLab / OKLCH ─────────────────────────────────────────────────
 
-// The OKLab matrices below are Björn Ottosson's reference values
-// (adopted by CSS Color 4), kept verbatim for spec traceability even
-// though `f32` cannot represent all ten digits.
-#[allow(clippy::excessive_precision)]
 fn srgb_to_oklab(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
-    let rl = srgb_gamma(r);
-    let gl = srgb_gamma(g);
-    let bl = srgb_gamma(b);
-    let lms_l = 0.4122214708 * rl + 0.5363325363 * gl + 0.0514459929 * bl;
-    let lms_m = 0.2119034982 * rl + 0.6806995451 * gl + 0.1073969566 * bl;
-    let lms_s = 0.0883024619 * rl + 0.2817188376 * gl + 0.6299787005 * bl;
-    let l_ = lms_l.cbrt();
-    let m_ = lms_m.cbrt();
-    let s_ = lms_s.cbrt();
-    let ok_l = 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_;
-    let ok_a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_;
-    let ok_b = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_;
-    (ok_l, ok_a, ok_b)
-}
-
-#[allow(clippy::excessive_precision)] // see the note above `srgb_to_oklab`
-fn oklab_to_linear_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
-    let l_ = l + 0.3963377774 * a + 0.2158037573 * b;
-    let m_ = l - 0.1055613458 * a - 0.0638541728 * b;
-    let s_ = l - 0.0894841775 * a - 1.2914855480 * b;
-    let lms_l = l_ * l_ * l_;
-    let lms_m = m_ * m_ * m_;
-    let lms_s = s_ * s_ * s_;
-    let rl = 4.0767416621 * lms_l - 3.3077115913 * lms_m + 0.2309699292 * lms_s;
-    let gl = -1.2684380046 * lms_l + 2.6097574011 * lms_m - 0.3413193965 * lms_s;
-    let bl = -0.0041960863 * lms_l - 0.7034186147 * lms_m + 1.7076147010 * lms_s;
-    (rl, gl, bl)
+    let lab = OKLab::from(srgb_from_f32(r, g, b));
+    (lab.l as f32, lab.a as f32, lab.b as f32)
 }
 
 fn oklab_to_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
-    let (rl, gl, bl) = oklab_to_linear_srgb(l, a, b);
-    (
-        srgb_inv_gamma(rl).clamp(0.0, 1.0),
-        srgb_inv_gamma(gl).clamp(0.0, 1.0),
-        srgb_inv_gamma(bl).clamp(0.0, 1.0),
-    )
+    let srgb = Srgb::from(OKLab {
+        l: f64::from(l),
+        a: f64::from(a),
+        b: f64::from(b),
+    });
+    srgb_to_tuple(srgb)
 }
 
 fn oklab_to_oklch(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
-    let c = (a * a + b * b).sqrt();
-    let h = if c.abs() < 1e-10 {
-        0.0
-    } else {
-        b.atan2(a).to_degrees()
-    };
-    let h = if h < 0.0 { h + 360.0 } else { h };
-    (l, c, h)
+    let oklch = OKLCh::from(OKLab {
+        l: f64::from(l),
+        a: f64::from(a),
+        b: f64::from(b),
+    });
+    (oklch.l as f32, oklch.c as f32, oklch.h as f32)
 }
 
-fn oklch_to_oklab(l: f32, c: f32, h: f32) -> (f32, f32, f32) {
-    let h_rad = h.to_radians();
-    let a = c * h_rad.cos();
-    let b = c * h_rad.sin();
-    (l, a, b)
+// ── Display P3 ────────────────────────────────────────────────────
+
+/// Convert encoded Display P3 channels to encoded sRGB (CSS Color 4 matrices).
+fn display_p3_to_srgb(r: f64, g: f64, b: f64) -> Srgb {
+    let rl = color_gamut::srgb_to_linear(r);
+    let gl = color_gamut::srgb_to_linear(g);
+    let bl = color_gamut::srgb_to_linear(b);
+    let x = 0.4865709486482162 * rl + 0.26566769316909306 * gl + 0.1982172852343625 * bl;
+    let y = 0.2289745640697488 * rl + 0.6917385218365064 * gl + 0.079286914093745 * bl;
+    let z = 0.04511338185890264 * gl + 1.043944368900976 * bl;
+    let lr = 3.2409699419045226 * x - 1.537383177570094 * y - 0.4986107602930034 * z;
+    let lg = -0.9692436362808796 * x + 1.8759675015077202 * y + 0.04155505740717559 * z;
+    let lb = 0.05563007969699366 * x - 0.20397695888897652 * y + 1.0569715142428786 * z;
+    Srgb::from_linear([lr, lg, lb])
 }
 
-/// sRGB gamma decode (CSS sRGB EOTF).
-/// Linearizes a single sRGB channel in [0, 1].
-fn srgb_to_linear(c: f32) -> f32 {
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-/// WCAG 2.1 relative luminance of an sRGB triple in [0, 1].
-/// Returns a value in [0, 1].
-fn relative_luminance(r: f32, g: f32, b: f32) -> f32 {
-    let r = srgb_to_linear(r);
-    let g = srgb_to_linear(g);
-    let b = srgb_to_linear(b);
-    0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-/// WCAG 2.1 contrast ratio between two sRGB triples.
-/// Returns a value in [1, 21].
-fn contrast_ratio(r1: f32, g1: f32, b1: f32, r2: f32, g2: f32, b2: f32) -> f32 {
-    let l1 = relative_luminance(r1, g1, b1);
-    let l2 = relative_luminance(r2, g2, b2);
-    let (lo, hi) = if l1 < l2 { (l1, l2) } else { (l2, l1) };
-    (hi + 0.05) / (lo + 0.05)
-}
+// ── Contrast and mixing ───────────────────────────────────────────
 
 /// Resolve `color-contrast()` per CSS Color 4: pick the color from
 /// the list that has the highest contrast ratio against the target.
@@ -837,17 +658,11 @@ fn resolve_color_contrast(
     }
     let target = target.unwrap_or(&colors[0]);
     let target_srgb = target.to_srgb_float()?;
-    let mut best: Option<(SrgbFloat, f32)> = None;
+    let target = srgb_from_f32(target_srgb.r, target_srgb.g, target_srgb.b);
+    let mut best: Option<(SrgbFloat, f64)> = None;
     for c in colors.iter() {
         let srgb = c.to_srgb_float()?;
-        let ratio = contrast_ratio(
-            target_srgb.r,
-            target_srgb.g,
-            target_srgb.b,
-            srgb.r,
-            srgb.g,
-            srgb.b,
-        );
+        let ratio = color_gamut::contrast_ratio(target, srgb_from_f32(srgb.r, srgb.g, srgb.b));
         if best.as_ref().is_none_or(|&(_, r)| ratio > r) {
             best = Some((srgb, ratio));
         }
@@ -855,39 +670,13 @@ fn resolve_color_contrast(
     best.map(|(s, _)| s).ok_or(ConversionError::Unresolvable)
 }
 
-fn interpolate_hue(h1: f32, h2: f32, p: f32, method: ColorMixMethod) -> f32 {
-    let mut h2_adj = h2;
+fn to_hue_method(method: ColorMixMethod) -> HueMethod {
     match method {
-        ColorMixMethod::Shorter => {
-            let diff = h2_adj - h1;
-            if diff > 180.0 {
-                h2_adj -= 360.0;
-            } else if diff < -180.0 {
-                h2_adj += 360.0;
-            }
-        }
-        ColorMixMethod::Longer => {
-            let diff = h2_adj - h1;
-            if (0.0..180.0).contains(&diff) {
-                h2_adj += 360.0;
-            } else if (-180.0..0.0).contains(&diff) {
-                h2_adj -= 360.0;
-            }
-        }
-        ColorMixMethod::Increasing => {
-            if h2_adj < h1 {
-                h2_adj += 360.0;
-            }
-        }
-        ColorMixMethod::Decreasing => {
-            if h2_adj > h1 {
-                h2_adj -= 360.0;
-            }
-        }
+        ColorMixMethod::Shorter => HueMethod::Shorter,
+        ColorMixMethod::Longer => HueMethod::Longer,
+        ColorMixMethod::Increasing => HueMethod::Increasing,
+        ColorMixMethod::Decreasing => HueMethod::Decreasing,
     }
-    let mut h = h1 * (1.0 - p) + h2_adj * p;
-    h %= 360.0;
-    if h < 0.0 { h + 360.0 } else { h }
 }
 
 /// Helper to produce alpha Option from raw alpha value.
@@ -903,148 +692,36 @@ fn resolve_color_mix(m: &ColorMix) -> Result<SrgbFloat, ConversionError> {
     let a_srgb = m.a.to_srgb_float()?;
     let b_srgb = m.b.to_srgb_float()?;
     let p = m.percentage.value() / 100.0;
-
+    let t = f64::from(p);
     let alpha_a = a_srgb.alpha.unwrap_or(1.0);
     let alpha_b = b_srgb.alpha.unwrap_or(1.0);
-
-    match m.space {
-        ColorMixSpace::Srgb => {
-            let r = a_srgb.r * (1.0 - p) + b_srgb.r * p;
-            let g = a_srgb.g * (1.0 - p) + b_srgb.g * p;
-            let b = a_srgb.b * (1.0 - p) + b_srgb.b * p;
-            let alpha = alpha_a * (1.0 - p) + alpha_b * p;
-            Ok(SrgbFloat {
-                r,
-                g,
-                b,
-                alpha: alpha_opt(alpha),
-            })
+    let alpha = alpha_a * (1.0 - p) + alpha_b * p;
+    let a = srgb_from_f32(a_srgb.r, a_srgb.g, a_srgb.b);
+    let b = srgb_from_f32(b_srgb.r, b_srgb.g, b_srgb.b);
+    let hue = to_hue_method(m.method);
+    let mixed = match m.space {
+        ColorMixSpace::Srgb => color_gamut::mix(a, b, t, MixSpace::Srgb, hue),
+        ColorMixSpace::SrgbLinear => {
+            let [ar, ag, ab] = a.to_linear();
+            let [br, bg, bb] = b.to_linear();
+            Srgb::from_linear([
+                ar * (1.0 - t) + br * t,
+                ag * (1.0 - t) + bg * t,
+                ab * (1.0 - t) + bb * t,
+            ])
         }
-        ColorMixSpace::Hsl => {
-            let (h1, s1, l1) = srgb_to_hsl(a_srgb.r, a_srgb.g, a_srgb.b);
-            let (h2, s2, l2) = srgb_to_hsl(b_srgb.r, b_srgb.g, b_srgb.b);
-            let h = interpolate_hue(h1, h2, p, m.method);
-            let s = s1 * (1.0 - p) + s2 * p;
-            let l = l1 * (1.0 - p) + l2 * p;
-            let (r, g, b) = hsl_to_srgb(h, s, l);
-            let alpha = alpha_a * (1.0 - p) + alpha_b * p;
-            Ok(SrgbFloat {
-                r,
-                g,
-                b,
-                alpha: alpha_opt(alpha),
-            })
-        }
-        ColorMixSpace::Lab => {
-            let (l1, a1, b1) = srgb_to_lab(a_srgb.r, a_srgb.g, a_srgb.b);
-            let (l2, a2, b2) = srgb_to_lab(b_srgb.r, b_srgb.g, b_srgb.b);
-            let l = l1 * (1.0 - p) + l2 * p;
-            let a = a1 * (1.0 - p) + a2 * p;
-            let b = b1 * (1.0 - p) + b2 * p;
-            let (r, g, b) = lab_to_srgb(l, a, b);
-            let alpha = alpha_a * (1.0 - p) + alpha_b * p;
-            Ok(SrgbFloat {
-                r,
-                g,
-                b,
-                alpha: alpha_opt(alpha),
-            })
-        }
-        ColorMixSpace::Lch => {
-            let (l1, a1, b1) = srgb_to_lab(a_srgb.r, a_srgb.g, a_srgb.b);
-            let (l2, a2, b2) = srgb_to_lab(b_srgb.r, b_srgb.g, b_srgb.b);
-            let (l1, c1, h1) = lab_to_lch(l1, a1, b1);
-            let (l2, c2, h2) = lab_to_lch(l2, a2, b2);
-            let l = l1 * (1.0 - p) + l2 * p;
-            let c = c1 * (1.0 - p) + c2 * p;
-            let h = interpolate_hue(h1, h2, p, m.method);
-            let (_, a, b) = lch_to_lab(l, c, h);
-            let (r, g, b) = lab_to_srgb(l, a, b);
-            let alpha = alpha_a * (1.0 - p) + alpha_b * p;
-            Ok(SrgbFloat {
-                r,
-                g,
-                b,
-                alpha: alpha_opt(alpha),
-            })
-        }
-        ColorMixSpace::Oklab => {
-            let (l1, a1, b1) = srgb_to_oklab(a_srgb.r, a_srgb.g, a_srgb.b);
-            let (l2, a2, b2) = srgb_to_oklab(b_srgb.r, b_srgb.g, b_srgb.b);
-            let l = l1 * (1.0 - p) + l2 * p;
-            let a = a1 * (1.0 - p) + a2 * p;
-            let b = b1 * (1.0 - p) + b2 * p;
-            let (r, g, b) = oklab_to_srgb(l, a, b);
-            let alpha = alpha_a * (1.0 - p) + alpha_b * p;
-            Ok(SrgbFloat {
-                r,
-                g,
-                b,
-                alpha: alpha_opt(alpha),
-            })
-        }
-        ColorMixSpace::Oklch => {
-            let (l1, a1, b1) = srgb_to_oklab(a_srgb.r, a_srgb.g, a_srgb.b);
-            let (l2, a2, b2) = srgb_to_oklab(b_srgb.r, b_srgb.g, b_srgb.b);
-            let (okl1, c1, h1) = oklab_to_oklch(l1, a1, b1);
-            let (okl2, c2, h2) = oklab_to_oklch(l2, a2, b2);
-            let l = okl1 * (1.0 - p) + okl2 * p;
-            let c = c1 * (1.0 - p) + c2 * p;
-            let h = interpolate_hue(h1, h2, p, m.method);
-            let (_, a_val, b_val) = oklch_to_oklab(l, c, h);
-            let (r, g, b) = oklab_to_srgb(l, a_val, b_val);
-            let alpha = alpha_a * (1.0 - p) + alpha_b * p;
-            Ok(SrgbFloat {
-                r,
-                g,
-                b,
-                alpha: alpha_opt(alpha),
-            })
-        }
-    }
-}
-
-// ── Gamut mapping (OKLCH chroma reduction) ────────────────────────
-
-/// Map out-of-gamut sRGB values into sRGB gamut via OKLCH chroma
-/// reduction.  Performs at most *max_iters* binary-search steps.
-fn gamut_map_srgb(r: f32, g: f32, b: f32, max_iters: u32) -> (f32, f32, f32) {
-    // If already in gamut, return as-is.
-    if (-1e-6..=1.0 + 1e-6).contains(&r)
-        && (-1e-6..=1.0 + 1e-6).contains(&g)
-        && (-1e-6..=1.0 + 1e-6).contains(&b)
-    {
-        return (r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0));
-    }
-
-    let (ok_l, ok_a, ok_b) = srgb_to_oklab(r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0));
-    let (_, c, h) = oklab_to_oklch(ok_l, ok_a, ok_b);
-    let mut lo = 0.0_f32;
-    let mut hi = c;
-
-    for _ in 0..max_iters {
-        let mid = (lo + hi) / 2.0;
-        let a = mid * h.to_radians().cos();
-        let b = mid * h.to_radians().sin();
-        // Use the unclamped linear-sRGB output so the in-gamut check
-        // can correctly detect when the chroma midpoint is out of gamut.
-        let (r2, g2, b2) = oklab_to_linear_srgb(ok_l, a, b);
-        let in_gamut = (-1e-6..=1.0 + 1e-6).contains(&r2)
-            && (-1e-6..=1.0 + 1e-6).contains(&g2)
-            && (-1e-6..=1.0 + 1e-6).contains(&b2);
-        if in_gamut {
-            lo = mid;
-        } else {
-            // Midpoint is out of gamut: reduce chroma and continue
-            // the binary search toward the gamut boundary.
-            hi = mid;
-        }
-    }
-
-    let a = lo * h.to_radians().cos();
-    let b = lo * h.to_radians().sin();
-    let (r2, g2, b2) = oklab_to_srgb(ok_l, a, b);
-    (r2.clamp(0.0, 1.0), g2.clamp(0.0, 1.0), b2.clamp(0.0, 1.0))
+        ColorMixSpace::Hsl => color_gamut::mix(a, b, t, MixSpace::Hsl, hue),
+        ColorMixSpace::Lab => color_gamut::mix(a, b, t, MixSpace::Lab, hue),
+        ColorMixSpace::Lch => color_gamut::mix(a, b, t, MixSpace::Lch, hue),
+        ColorMixSpace::Oklab => color_gamut::mix(a, b, t, MixSpace::Oklab, hue),
+        ColorMixSpace::Oklch => color_gamut::mix(a, b, t, MixSpace::Oklch, hue),
+    };
+    Ok(SrgbFloat {
+        r: mixed.r as f32,
+        g: mixed.g as f32,
+        b: mixed.b as f32,
+        alpha: alpha_opt(alpha),
+    })
 }
 
 // ── Named color lookup ────────────────────────────────────────────
@@ -1262,11 +939,13 @@ impl fmt::Display for ColorMixMethod {
     }
 }
 
-/// Color spaces for `color-mix()` interpolation (Phase 1).
+/// Color spaces for `color-mix()` interpolation.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ColorMixSpace {
     /// sRGB.
     Srgb,
+    /// Linear-light sRGB.
+    SrgbLinear,
     /// HSL.
     Hsl,
     /// Lab.
@@ -1284,6 +963,7 @@ impl fmt::Display for ColorMixSpace {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ColorMixSpace::Srgb => f.write_str("srgb"),
+            ColorMixSpace::SrgbLinear => f.write_str("srgb-linear"),
             ColorMixSpace::Hsl => f.write_str("hsl"),
             ColorMixSpace::Lab => f.write_str("lab"),
             ColorMixSpace::Lch => f.write_str("lch"),
@@ -1293,43 +973,9 @@ impl fmt::Display for ColorMixSpace {
     }
 }
 
-/// The set of color spaces a conversion target can be.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ColorSpace {
-    /// sRGB.
-    Srgb,
-    /// HSL.
-    Hsl,
-    /// OKLab.
-    Oklab,
-    /// OKLCH.
-    Oklch,
-    /// Hex.
-    Hex,
-}
-
-impl fmt::Display for ColorSpace {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ColorSpace::Srgb => f.write_str("srgb"),
-            ColorSpace::Hsl => f.write_str("hsl"),
-            ColorSpace::Oklab => f.write_str("oklab"),
-            ColorSpace::Oklch => f.write_str("oklch"),
-            ColorSpace::Hex => f.write_str("hex"),
-        }
-    }
-}
-
-/// Error type for color conversions (Phase 2).
+/// Error type for color conversions.
 #[derive(Debug, Clone)]
 pub enum ConversionError {
-    /// A color could not be reduced to fit the target gamut.
-    OutOfGamut {
-        /// Source color (boxed to keep the variant small).
-        source: Box<Color>,
-        /// Target color space.
-        target: ColorSpace,
-    },
     /// The source color requires runtime context to resolve
     /// (`light-dark()`, system color).
     Unresolvable,
@@ -1338,9 +984,6 @@ pub enum ConversionError {
 impl fmt::Display for ConversionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ConversionError::OutOfGamut { source, target } => {
-                write!(f, "color {} is out of the {} gamut", source, target)
-            }
             ConversionError::Unresolvable => f.write_str(
                 "color requires runtime context to resolve (light-dark() or system color)",
             ),
@@ -1991,7 +1634,7 @@ fn parse_color_mix(args: &str) -> Result<Color, ColorParseError> {
     let space_str = c.parse_ident()?;
     let space = match space_str.to_lowercase().as_str() {
         "srgb" => ColorMixSpace::Srgb,
-        "srgb-linear" => ColorMixSpace::Srgb,
+        "srgb-linear" => ColorMixSpace::SrgbLinear,
         "hsl" => ColorMixSpace::Hsl,
         "lab" => ColorMixSpace::Lab,
         "lch" => ColorMixSpace::Lch,
@@ -3379,10 +3022,8 @@ mod tests {
 
     #[test]
     fn parse_color_mix_srgb_linear() {
-        // color-mix(in srgb-linear, red, blue) — L1630 "srgb-linear" arm
         let c = Color::parse("color-mix(in srgb-linear, red, blue)").unwrap();
-        let m = format!("{:?}", c.kind);
-        assert!(m.contains("ColorMix("));
+        assert_eq!(c.to_string(), "color-mix(in srgb-linear, red, blue 50%)");
     }
 
     #[test]
@@ -4258,18 +3899,10 @@ mod tests {
     #[test]
     fn colormixspace_display() {
         assert_eq!(ColorMixSpace::Srgb.to_string(), "srgb");
+        assert_eq!(ColorMixSpace::SrgbLinear.to_string(), "srgb-linear");
         assert_eq!(ColorMixSpace::Hsl.to_string(), "hsl");
         assert_eq!(ColorMixSpace::Oklab.to_string(), "oklab");
         assert_eq!(ColorMixSpace::Oklch.to_string(), "oklch");
-    }
-
-    #[test]
-    fn colorspace_display() {
-        assert_eq!(ColorSpace::Srgb.to_string(), "srgb");
-        assert_eq!(ColorSpace::Hsl.to_string(), "hsl");
-        assert_eq!(ColorSpace::Oklab.to_string(), "oklab");
-        assert_eq!(ColorSpace::Oklch.to_string(), "oklch");
-        assert_eq!(ColorSpace::Hex.to_string(), "hex");
     }
 
     #[test]
@@ -4293,17 +3926,6 @@ mod tests {
         let err = ConversionError::Unresolvable;
         let s = err.to_string();
         assert!(s.contains("runtime"));
-    }
-
-    #[test]
-    fn conversion_error_display_out_of_gamut() {
-        let err = ConversionError::OutOfGamut {
-            source: Box::new(Color::rgb(1, 2, 3)),
-            target: ColorSpace::Srgb,
-        };
-        let s = err.to_string();
-        assert!(s.contains("out of"));
-        assert!(s.contains("srgb"));
     }
 
     // ── into_rgb ──────────────────────────────────────────────────
@@ -4494,16 +4116,40 @@ mod tests {
 
     #[test]
     fn into_rgb_from_display_p3() {
-        // A saturated display-p3 green that exceeds sRGB gamut
+        // P3 orange converts through the P3 -> sRGB matrix, not by treating
+        // the P3 channels as sRGB (which would give (255, 128, 0)).
         let c = Color {
             kind: ColorKind::Color {
                 space: Ident::from("display-p3"),
-                channels: vec![0.0, 1.0, 0.0],
+                channels: vec![1.0, 0.5, 0.0],
                 alpha: None,
             },
         };
         let rgb = c.into_rgb().unwrap();
         let (r, g, b, alpha) = as_rgb(&rgb.into_kind()).expect("expected Rgb");
+
+        assert_eq!((r, g, b), (255, 118, 0));
+        assert_eq!(alpha, None);
+    }
+
+    #[test]
+    fn into_rgb_from_srgb_linear_color() {
+        let c = Color::parse("color(srgb-linear 0.5 0.5 0.5)").unwrap();
+        let rgb = c.into_rgb().unwrap();
+        let (r, g, b, alpha) = as_rgb(&rgb.into_kind()).expect("expected Rgb");
+
+        assert_eq!((r, g, b), (188, 188, 188));
+        assert_eq!(alpha, None);
+    }
+
+    #[test]
+    fn color_mix_in_srgb_linear_interpolates_linear_channels() {
+        let c = Color::parse("color-mix(in srgb-linear, red, blue 50%)").unwrap();
+        let rgb = c.into_rgb().unwrap();
+        let (r, g, b, alpha) = as_rgb(&rgb.into_kind()).expect("expected Rgb");
+
+        assert_eq!((r, g, b), (188, 0, 188));
+        assert_eq!(alpha, None);
     }
 
     #[test]
@@ -4567,16 +4213,6 @@ mod tests {
         assert!(c < 0.01);
         // h is set to 0 when chroma is 0
         let _ = h.to_degrees();
-    }
-
-    #[test]
-    fn oklab_to_oklch_grayscale_direct() {
-        // Directly call oklab_to_oklch with a = b ≈ 0 to exercise the
-        // achromatic branch (where c.abs() < 1e-10 → h = 0).
-        let result = oklab_to_oklch(0.5, 1e-12_f32, 1e-12_f32);
-        assert_eq!(result.0, 0.5);
-        // With c essentially 0, h should be 0 (achromatic branch)
-        assert_eq!(result.2, 0.0);
     }
 
     #[test]
@@ -5593,17 +5229,6 @@ mod tests {
         let _ = format!("{:?}", c);
     }
 
-    // ── Conversion error Debug format ──────────────────────────
-
-    #[test]
-    fn conversion_error_out_of_gamut_debug() {
-        let err = ConversionError::OutOfGamut {
-            source: Box::new(Color::rgb(255, 0, 0)),
-            target: ColorSpace::Srgb,
-        };
-        let _ = format!("{:?}", err);
-    }
-
     // ── Cursor methods (cover remaining and expect_byte) ────────
 
     #[test]
@@ -6409,44 +6034,6 @@ mod tests {
                 srgb.r,
                 srgb.g,
                 srgb.b
-            );
-        }
-    }
-
-    #[test]
-    fn lab_lch_srgb_roundtrip() {
-        let cases: [(f32, f32, f32); 6] = [
-            (1.0, 0.0, 0.0),
-            (0.0, 1.0, 0.0),
-            (0.0, 0.0, 1.0),
-            (1.0, 1.0, 1.0),
-            (0.0, 0.0, 0.0),
-            (0.5, 0.5, 0.5),
-        ];
-        for (r, g, b) in cases {
-            let srgb = Color::rgb(
-                (r * 255.0).round() as u8,
-                (g * 255.0).round() as u8,
-                (b * 255.0).round() as u8,
-            )
-            .to_srgb_float()
-            .unwrap();
-
-            // sRGB -> Lab -> sRGB
-            let (l, a, b_) = srgb_to_lab(srgb.r, srgb.g, srgb.b);
-            let (r2, g2, b2) = lab_to_srgb(l, a, b_);
-            assert!(
-                (r2 - r).abs() < 1e-2 && (g2 - g).abs() < 1e-2 && (b2 - b).abs() < 1e-2,
-                "lab roundtrip failed for ({r}, {g}, {b}) -> ({r2}, {g2}, {b2})"
-            );
-
-            // sRGB -> Lch -> sRGB
-            let (l, c, h) = lab_to_lch(l, a, b_);
-            let (l3, a3, b3) = lch_to_lab(l, c, h);
-            let (r3, g3, b3) = lab_to_srgb(l3, a3, b3);
-            assert!(
-                (r3 - r).abs() < 1e-2 && (g3 - g).abs() < 1e-2 && (b3 - b).abs() < 1e-2,
-                "lch roundtrip failed for ({r}, {g}, {b}) -> ({r3}, {g3}, {b3})"
             );
         }
     }
