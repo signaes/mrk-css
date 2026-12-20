@@ -564,8 +564,8 @@ fn parse_number_with_unit(s: &str) -> Option<Value> {
         return None;
     }
     // The scanner above only admits valid `f32` syntax (optional sign,
-    // digits, one dot followed by a digit), so the parse cannot fail.
-    let n: f32 = s[..i].parse().unwrap_or(0.0);
+    // digits, one dot followed by a digit).
+    let n: f32 = s[..i].parse().ok()?;
     Some(unit_to_value(n, unit))
 }
 

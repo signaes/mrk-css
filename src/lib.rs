@@ -19,7 +19,13 @@
 //! assert!(sheet.render().contains("color: rgb(0, 0, 255);"));
 //! ```
 
+#![forbid(unsafe_code)]
 #![deny(missing_docs)]
+#![deny(clippy::unwrap_used)]
+#![deny(clippy::expect_used)]
+// Tests use unwrap/expect to assert fixture invariants; production code is
+// linted without overrides.
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 // The `css!` macro recognizes structure with token-munching helper
 // macros that cost one recursion frame per token; lift the default
 // limit. Downstream crates compiling very large stylesheets may need

@@ -1238,7 +1238,9 @@ impl<'a> Cursor<'a> {
         if self.is_done() {
             return Err(ColorParseError::Invalid);
         }
-        let b = self.peek().unwrap();
+        let Some(b) = self.peek() else {
+            return Err(ColorParseError::Invalid);
+        };
         if b == b'#' {
             self.next();
             let start = self.pos;

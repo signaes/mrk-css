@@ -353,7 +353,9 @@ impl<'a> Lexer<'a> {
         if self.pos >= self.input.len() {
             return Token::Eof;
         }
-        let ch = self.peek_char().unwrap();
+        let Some(ch) = self.peek_char() else {
+            return Token::Eof;
+        };
         match ch {
             '+' => {
                 self.advance();
@@ -397,7 +399,9 @@ impl<'a> Lexer<'a> {
         // Number part: digits and at most one dot.
         let mut dot_seen = false;
         while self.pos < self.input.len() {
-            let ch = self.peek_char().unwrap();
+            let Some(ch) = self.peek_char() else {
+                break;
+            };
             if ch.is_ascii_digit() {
                 self.advance();
             } else if ch == '.' && !dot_seen {
@@ -420,7 +424,9 @@ impl<'a> Lexer<'a> {
             self.advance();
         } else {
             while self.pos < self.input.len() {
-                let ch = self.peek_char().unwrap();
+                let Some(ch) = self.peek_char() else {
+                    break;
+                };
                 if ch.is_ascii_alphabetic() {
                     self.advance();
                 } else {
@@ -437,7 +443,9 @@ impl<'a> Lexer<'a> {
 
     fn skip_whitespace(&mut self) {
         while self.pos < self.input.len() {
-            let ch = self.peek_char().unwrap();
+            let Some(ch) = self.peek_char() else {
+                break;
+            };
             if ch.is_whitespace() {
                 self.advance();
             } else {
