@@ -11,6 +11,9 @@ homepage = "https://github.com/signaes/mrk-css"
 keywords = ["css", "markup", "builder", "stylesheet"]
 categories = ["template-engine"]
 
+[workspace]
+resolver = "3"
+
 [dependencies]
 mrk = { version = "0.10" }
 # The shared value crate: colour parsing and the CSS name table live there.
