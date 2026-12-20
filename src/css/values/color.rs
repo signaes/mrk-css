@@ -1059,7 +1059,8 @@ pub fn named_color_srgb(name: &str) -> Option<(u8, u8, u8)> {
 fn named_to_srgb_inner(name: &str) -> Option<(u8, u8, u8)> {
     // The table and its parsing live in `tokens-color`, shared with every other
     // consumer; this stays a thin alias so the existing API is unchanged.
-    tokens_color::named_rgb(name)
+    let [r, g, b, _] = tokens_color::named_rgb(name)?.channels();
+    Some((r, g, b))
 }
 
 /// CSS Color 4 system color names (case-insensitive).
