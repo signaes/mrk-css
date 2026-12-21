@@ -1,6 +1,6 @@
 [package]
 name = "mrk-css"
-version = "0.1.6"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99.1"
 description = "Type-safe CSS authoring: StyleSheet, rules, at-rules, selectors, typed values, the CSS Color 4 parser, a pretty-printer, and the css! macro"

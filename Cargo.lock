@@ -16,7 +16,7 @@ checksum = "a72ee128076da905f89e1c2ef568f09ac9c4dadac5e2029a97c3be1890f83331"
 
 [[package]]
 name = "mrk-css"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "color-gamut",
  "mrk",

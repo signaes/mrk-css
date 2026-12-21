@@ -236,7 +236,7 @@ Tests currently live beside their module (often inline) and in
 
 ## Release policy
 
-- `0.1.x` while the API is still moving; semver after 1.0.
+- `0.x` while the API is still moving; semver after 1.0.
 - Depend on published crates by version (`mrk = "0.10"`,
   `tokens-color = "0.1.5"`, `color-gamut = "0.1.1"`,
   `tokens-length = "0.2.0"`), never a sibling path.
