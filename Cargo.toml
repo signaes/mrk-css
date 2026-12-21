@@ -1,6 +1,6 @@
 [package]
 name = "mrk-css"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.99.1"
 description = "Type-safe CSS authoring: StyleSheet, rules, at-rules, selectors, typed values, the CSS Color 4 parser, a pretty-printer, and the css! macro"
@@ -21,7 +21,7 @@ exclude = [
 resolver = "3"
 
 [dependencies]
-mrk = { version = "0.10" }
+mrk = { version = "0.11" }
 # The shared value crate: colour parsing and the CSS name table live there.
 tokens-color = "0.1.5"
 # Pure f64 colour math: space conversions, mixing, gamut mapping and contrast.
